@@ -10,3 +10,10 @@ mvnw text eol=lf
 *.ico binary
 *.pdf binary
 *.docx binary
+# Keep operator-only artifacts out of source archives, even if accidentally staged.
+/outputs export-ignore
+/work/auth-qa export-ignore
+*.dpapi export-ignore
+private-owner.json export-ignore
+private-member.json export-ignore
+sessions.json export-ignore

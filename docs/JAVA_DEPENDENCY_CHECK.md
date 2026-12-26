@@ -2,6 +2,10 @@
 
 SilverPilot 的 Java SCA 不再让每次构建直接等待 NVD REST API。项目使用 OWASP Dependency-Check 13.0.0、OWASP 维护的 NVD JSON 2.0 镜像、仓库级持久 H2 缓存和强制离线扫描，把“远程数据刷新”和“本地依赖判定”拆成两个有界阶段。
 
+## 2026-12-26 应用依赖复验
+
+Spring Boot 4.1.4 带入 Spring Framework 7.0.12、Tomcat 11.0.30、Netty 4.2.22.Final 与 Connector/J 26.10.0。删除未使用的方舟 SDK 后，豆包仍通过现有 HTTP 客户端对接。Dependency-Check 13.0.0 的 JSON 报告记录了 83 个依赖条目，命中漏洞 0 条。历史扫描保留在下文，扫描结果以该次数据源和依赖树为限。
+
 ## 运行模型
 
 1. 更新阶段只从 `https://dependency-check.github.io/DependencyCheck_Builder/nvd_cache/nvdcve-{0}.json.gz` 刷新 `.dependency-check-data`，默认硬超时 15 分钟。

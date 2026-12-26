@@ -10,7 +10,9 @@ try {
         $normalized = $_ -replace '\\', '/'
         ($normalized -match '(^|/)\.env(?:\..+)?$' -and $normalized -notmatch '\.example$') -or
         $normalized -match '(^|/)(?:id_rsa|id_ed25519|credentials|secrets?)(?:\.|$)' -or
-        $normalized -match '\.(?:pem|p12|pfx|jks|keystore)$' -or
+        $normalized -match '^(?:outputs|work/auth-qa)/' -or
+        $normalized -match '(^|/)(?:private-owner|private-member|sessions)\.json$' -or
+        $normalized -match '\.(?:pem|p12|pfx|jks|keystore|dpapi)$' -or
         $normalized -match '(^|/)application-(?:local|host)\.properties$'
     })
     if ($forbidden.Count -gt 0) {

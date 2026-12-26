@@ -4,7 +4,7 @@
 
 独立的四服务部署配置见 [Railway 部署指南](../deploy/railway/README.md)。该配置将知识和演示素材打入后端镜像，为 MySQL、Redis 和上传文件分别设置持久卷，并在首次初始化时替换公开演示账号密码。公网只开放前端 HTTPS 入口。
 
-配置文件和 CI 检查不代表已经上线；实际发布需要已连接的 Railway 账号及云端、外网验收。现有本机 Compose 启动路径保持不变。
+[Railway 公网演示](https://silverpilot.up.railway.app/login)首次上线于 2026-11-10。用 [就绪检查](https://silverpilot.up.railway.app/readyz)核对前端到后端链路，另在 Railway 核对运行提交及卷状态。新环境首次初始化的密码与已有公开演示站分开管理。现有生产卷须原地保留，发布前创建可恢复备份，只更新应用服务。
 
 ## 1. 支持的运行模式
 
@@ -26,7 +26,7 @@ IDEA + VSCode 是唯一支持的本地应用进程入口：IDEA 独占 Java/`808
 
 `backend` 和 `frontend` 位于 `full` profile。Compose 使用健康条件确保数据库/Redis 健康后再启动后端、后端健康后再启动前端，符合 Docker 官方关于 [Compose 启动顺序](https://docs.docker.com/compose/how-tos/startup-order/) 的机制。新上传内容写入 `silverpilot-uploads`；项目根 `image/file/video` 只读挂载到 `/app/repository-media`。启动前会校验种子引用，后端启动时会迁移旧占位 URL 并核对全部持久化图片，启动后还会逐一通过前端代理读取图片。
 
-当前可复现基线为 Spring Boot 4.1.1、Maven 3.9.16、MySQL 9.7.2 LTS、Connector/J 26.7.0 GA、Redis 8.2.9 Extended、Node.js 24.19.0 LTS、npm 12.0.2、Go 1.27.0、Nginx 1.30.4 stable、Ubuntu 26.04 LTS 与 Alpine 3.24.1。Redis 官方镜像仓库在本次验收时尚未提供 `8.2.9` 标签，因此 `redis/Dockerfile` 从 Redis 官方发布地址下载源码，并用官方 `redis-hashes` 中的 SHA-256 固定校验；它只构建本项目实际需要的 Redis Core，不冒充 Redis Stack 模块镜像。完整选版规则和升级门禁见 [版本与长期支持策略](VERSION_POLICY.md)。
+当前可复现基线为 Spring Boot 4.1.4、Maven 3.9.16、MySQL 9.7.2 LTS、Connector/J 26.10.0 GA、Redis 8.2.9 Extended、Node.js 24.19.0 LTS、npm 12.0.2、Go 1.27.0、Nginx 1.30.4 stable、Ubuntu 26.04 LTS 与 Alpine 3.24.1。Redis 官方镜像仓库在本次验收时尚未提供 `8.2.9` 标签，因此 `redis/Dockerfile` 从 Redis 官方发布地址下载源码，并用官方 `redis-hashes` 中的 SHA-256 固定校验；它只构建本项目实际需要的 Redis Core，不冒充 Redis Stack 模块镜像。完整选版规则和升级门禁见 [版本与长期支持策略](VERSION_POLICY.md)。
 
 启动预检同时检查监听进程与 Windows TCP 排除端口范围；默认端口落入系统保留范围时会在构建前报告具体范围，使用者应在被忽略的 `.env.docker` 中选择空闲端口，而不是结束无关进程。本次本机验收因 `3307-3406` 被系统排除，隔离栈使用 `127.0.0.1:13307` 映射 MySQL。
 
@@ -159,10 +159,10 @@ Remove-Item Env:CECSMS_QA_BASE_URL
 
 应用启动时：
 
-- `schema.sql` 幂等创建 `agent_action` 与 `agent_run`；
+- `schema.sql` 幂等创建 Agent 动作、运行、反馈、反馈事件及 `account_state` 表。后者记录停用状态与会话版本，升级后请重新登录。无需重新导入种子库。
 - `AgentSchemaMigration` 通过 JDBC metadata 增加 Agent 指标列，兼容当前 MySQL 9.7；
 - `LegacyPasswordMigration` 将旧卷中的非 BCrypt 密码升级为 BCrypt。
-- `databaseContract` Actuator 健康项核验必需表、活动域外键、关键索引、孤儿记录、报名状态/计数和服务分类层级；失败时后端容器不会被标记为健康。
+- `databaseContract` Actuator 健康项核验 24 张必需表、活动域外键、关键索引、孤儿记录、报名状态/计数和服务分类层级；失败时后端容器不会被标记为健康。
 
 这些是针对当前演示项目的轻量迁移。真实生产应改用 Flyway/Liquibase、审批过的向前迁移和备份/回滚演练。
 
