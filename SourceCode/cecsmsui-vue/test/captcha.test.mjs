@@ -38,6 +38,49 @@ test('a refresh replaces the challenge and image failures block submission', () 
   assert.equal(state.captchaReady.value, true)
 })
 
+test('local validation failures preserve a ready challenge for correction', async () => {
+  const state = useCaptcha(url)
+  state.onCaptchaLoad()
+  const current = state.captchaId.value
+  assert.equal(await state.beginSubmission({ validate: async () => false }), '')
+  assert.equal(await state.beginSubmission({ validate: async () => { throw new Error('invalid') } }), '')
+  assert.equal(state.captchaId.value, current)
+  assert.equal(state.captchaReady.value, true)
+  assert.equal(state.submitting.value, false)
+  assert.equal(await state.beginSubmission({ validate: async () => true }), current)
+})
+
+test('only one submission can claim a challenge even during overlapping validation', async () => {
+  const state = useCaptcha(url)
+  const form = { validate: async () => true }
+  assert.equal(await state.beginSubmission(form), '')
+  state.onCaptchaLoad()
+  const current = state.captchaId.value
+  const results = await Promise.all([state.beginSubmission(form), state.beginSubmission(form)])
+  assert.deepEqual(results.filter(Boolean), [current])
+  state.renewCaptcha()
+  assert.equal(state.captchaId.value, current)
+  assert.equal(await state.beginSubmission(form), '')
+  state.submitting.value = false
+  state.renewCaptcha()
+  assert.notEqual(state.captchaId.value, current)
+  assert.equal(state.captchaReady.value, false)
+})
+
+test('a refresh or failed image during validation invalidates the pending submit', async () => {
+  const state = useCaptcha(url)
+  state.onCaptchaLoad()
+  const form = { validate: async () => true }
+  const stale = state.beginSubmission(form)
+  state.renewCaptcha()
+  state.onCaptchaLoad()
+  assert.equal(await stale, '')
+  const pending = state.beginSubmission(form)
+  state.onCaptchaError()
+  assert.equal(await pending, '')
+  assert.equal(state.submitting.value, false)
+})
+
 test('a missing secure random source never produces a URL or enables the form', () => {
   const state = useCaptcha(url, null)
   assert.equal(state.captchaId.value, '')

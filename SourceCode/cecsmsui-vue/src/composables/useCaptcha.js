@@ -5,12 +5,14 @@ export function useCaptcha(apiUrl, randomSource = globalThis.crypto) {
   const captchaId = ref('')
   const captchaLoading = ref(false)
   const captchaError = ref('')
+  const submitting = ref(false)
   const captchaUrl = computed(() => captchaId.value
     ? apiUrl('/user/getVerificationCode/' + captchaId.value)
     : '')
   const captchaReady = computed(() => Boolean(captchaId.value && !captchaLoading.value && !captchaError.value))
 
   function renewCaptcha() {
+    if (submitting.value) return
     captchaId.value = ''
     captchaLoading.value = false
     captchaError.value = ''
@@ -32,6 +34,19 @@ export function useCaptcha(apiUrl, randomSource = globalThis.crypto) {
     captchaError.value = '加载失败，点击重试'
   }
 
+  // Only a request to the server consumes a challenge. Keep it on local field errors.
+  async function beginSubmission(form) {
+    if (!form || submitting.value || !captchaReady.value) return ''
+    const challenge = captchaId.value
+    const valid = await form.validate().catch(() => false)
+    if (!valid || submitting.value || !captchaReady.value || challenge !== captchaId.value) return ''
+    submitting.value = true
+    return challenge
+  }
+
   renewCaptcha()
-  return { captchaId, captchaUrl, captchaLoading, captchaError, captchaReady, renewCaptcha, onCaptchaLoad, onCaptchaError }
+  return {
+    captchaId, captchaUrl, captchaLoading, captchaError, captchaReady,
+    renewCaptcha, onCaptchaLoad, onCaptchaError, submitting, beginSubmission
+  }
 }

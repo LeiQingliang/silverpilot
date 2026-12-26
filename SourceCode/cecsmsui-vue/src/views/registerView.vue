@@ -80,6 +80,7 @@
               </div>
             </el-form-item>
             <p id="privacy-note" class="privacy-note">这是公开演示网站，资料会用于共享演示。请勿填写真实姓名、手机号、身份证号、地址或健康信息；请勿复用其他网站的密码。</p>
+            <p v-if="feedback" class="auth-feedback" :class="{ success: registered }" role="status">{{ feedback }}</p>
             <div class="action-buttons">
               <el-button native-type="submit" type="primary" :loading="submitting" :disabled="!captchaReady">创建账号</el-button>
               <el-button :disabled="submitting" @click="resetForm(ruleFormRef)">重置</el-button>
@@ -96,7 +97,6 @@
 import { newUsernameRules, newPasswordRules } from '@/utils/accountRules.js'
 import { useCaptcha } from '@/composables/useCaptcha.js'
 import { onBeforeUnmount, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import FrontHeaderMenu from '@/components/front/home/FrontHeaderMenu.vue'
 import api, { apiUrl } from '../utils/axios'
@@ -104,11 +104,13 @@ import { createRegistrationPayload } from '../utils/registration'
 
 const router = useRouter()
 const ruleFormRef = ref()
+const feedback = ref('')
+const registered = ref(false)
 const form = ref({ username: '', name: '', password: '', checkPass: '', idNum: '', telephone: '', verificationCode: '' })
-const submitting = ref(false)
 let redirectTimer
 const {
-  captchaId, captchaUrl, captchaLoading, captchaError, captchaReady, renewCaptcha, onCaptchaLoad, onCaptchaError
+  captchaId, captchaUrl, captchaLoading, captchaError, captchaReady, renewCaptcha, onCaptchaLoad, onCaptchaError,
+  submitting, beginSubmission
 } = useCaptcha(apiUrl)
 
 const refreshCaptcha = () => {
@@ -143,36 +145,46 @@ const rules = reactive({
 })
 
 const onSubmit = async (formEl) => {
-  if (!formEl || submitting.value || !captchaReady.value) return
-  const challenge = captchaId.value
-  const valid = await formEl.validate().catch(() => false)
-  if (submitting.value || !captchaReady.value || challenge !== captchaId.value) return
-  if (!valid) { refreshCaptcha(); return }
-  submitting.value = true
+  if (submitting.value) return
+  feedback.value = ''
+  const challenge = await beginSubmission(formEl)
+  if (!challenge) return
   try {
     const payload = createRegistrationPayload(form.value, challenge)
     const { data } = await api.put('/user/register', payload, { suppressErrorToast: true })
     const messages = { 101: '注册失败，请重试', 104: '用户名已被注册', 105: '测试号码已被使用，请更换', 108: '验证码错误或已过期，请重新输入', 429: '注册尝试过于频繁，请稍后重试' }
-    if (data.code !== 200) {
-      ElMessage.error(messages[data.code] || data.msg || '注册失败')
+    if (data.code === 200) {
+      registered.value = true
+      feedback.value = '注册成功，即将返回登录页'
+      redirectTimer = window.setTimeout(toLogin, 1200)
       return
     }
-    ElMessage.success('注册成功，即将返回登录页')
-    redirectTimer = window.setTimeout(() => router.push('/login'), 1200)
+    feedback.value = messages[data.code] || (data.code === 400 && data.msg) || '注册服务暂时不可用，请稍后重试'
   } catch (error) {
-    ElMessage.error(error.response?.data?.msg || '注册请求失败，请检查网络后重试')
-  } finally {
-    submitting.value = false
-    refreshCaptcha()
+    feedback.value = error.response?.status === 429 ? '注册尝试过于频繁，请稍后重试' : '注册请求失败，请检查网络后重试'
   }
+  submitting.value = false
+  refreshCaptcha()
 }
 
-const resetForm = (formEl) => { formEl?.resetFields(); refreshCaptcha() }
-const toLogin = () => router.push('/login')
+const resetForm = (formEl) => {
+  feedback.value = ''
+  formEl?.resetFields()
+  refreshCaptcha()
+}
+const toLogin = async () => {
+  window.clearTimeout(redirectTimer)
+  const navigationFailure = await router.push('/login').catch(() => true)
+  if (navigationFailure) {
+    feedback.value = registered.value ? '注册已成功，请点击下方按钮返回登录' : '页面跳转失败，请重试'
+  }
+}
 onBeforeUnmount(() => window.clearTimeout(redirectTimer))
 </script>
 
 <style scoped>
+.auth-feedback { margin: 0 0 14px; color: var(--sp-danger); font-weight: 600; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.auth-feedback.success { color: var(--sp-success); }
 .register-container { position: relative; min-height: 100vh; display: grid; place-items: center; overflow: hidden; padding: calc(var(--sp-header-height) + 34px) 22px 48px; background: transparent; }
 .register-shell { position: relative; z-index: 1; width: min(1120px, 100%); display: grid; grid-template-columns: minmax(320px, .78fr) minmax(0, 1.22fr); overflow: hidden; background: rgb(255 255 255 / 94%); border: 1px solid rgb(255 255 255 / 72%); border-radius: var(--sp-radius-xl); box-shadow: var(--sp-shadow-lg); backdrop-filter: blur(24px); }
 .trust-panel { position: relative; isolation: isolate; min-height: 640px; display: flex; flex-direction: column; justify-content: space-between; gap: 30px; overflow: hidden; padding: 46px; color: var(--sp-on-night); background: var(--sp-gradient-aurora); }
