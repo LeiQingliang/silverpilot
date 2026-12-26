@@ -131,7 +131,7 @@ $app = 'http://127.0.0.1:8082'
 ### 复现检查
 
 - **已启动的 Docker 栈。** 在仓库根目录运行 `.\scripts\verify-running-stack.ps1`。它读取本机环境配置，检查四个服务的健康状态、同源代理和媒体资源，全部通过时输出 `[PASS] SilverPilot runtime verification completed successfully`。
-- **提交前工程检查。** 在完整 Git 工作目录中准备 JDK 25、Node.js 24.19.0、npm 12.0.2 和 Python 3.12，然后从仓库根目录运行下列命令。[运行时清单](runtime-versions.json) · [CI 工作流](.github/workflows/ci.yml)
+- **提交前工程检查。** 在完整 Git 工作目录中准备 JDK 25、Node.js 24.24.0、npm 12.0.2 和 Python 3.12，然后从仓库根目录运行下列命令。[运行时清单](runtime-versions.json) · [CI 工作流](.github/workflows/ci.yml)
 
 ```powershell
 Push-Location .\SourceCode\cecsmsui-vue

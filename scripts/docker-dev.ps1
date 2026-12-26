@@ -515,7 +515,7 @@ function Test-BuildRequired([string]$Fingerprint) {
 
 function Test-RedisBuildRequired([string]$Fingerprint) {
     if ($Rebuild) { return $true }
-    $inspect = Invoke-DockerCapture @('image', 'inspect', 'silverpilot-redis:8.2.9')
+    $inspect = Invoke-DockerCapture @('image', 'inspect', 'silverpilot-redis:8.2.13')
     if ($inspect.ExitCode -ne 0) {
         if (($inspect.Output -join ' ') -notmatch '(?i)(?:no such image|not found)') {
             throw "Unable to inspect the Redis image ($(Format-DockerFailure $inspect))."
@@ -738,7 +738,7 @@ function Start-RedisForHostMode {
                 throw "Docker Redis verification failed with exit code $LASTEXITCODE."
             }
             Save-RedisBuildState $redisFingerprint
-            Write-Host "[PASS] Local-mode infrastructure is ready: only Redis 8.2.9 Extended runs in Docker on 127.0.0.1:$redisPort." -ForegroundColor Green
+            Write-Host "[PASS] Local-mode infrastructure is ready: only Redis 8.2.13 Extended runs in Docker on 127.0.0.1:$redisPort." -ForegroundColor Green
             return
         } catch {
             $lastFailure = $_.Exception.Message

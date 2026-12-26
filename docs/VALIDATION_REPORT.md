@@ -9,7 +9,8 @@
 - 在 Windows 上以 Java 25、隔离的 MySQL 9.7.4 和本机 Vue 服务验证。后端 202 项本地通过，另 6 项真实 Redis 集成由 Linux CI 执行。Edge 覆盖桌面、平板和手机宽度共 102 项，前后端通信 100 项通过。
 - [隔离环境 DeepSeek 评测](agent-evaluation-2026-12-26.json)使用提交 `68d5e9f` 和合成用户，16 项契约通过。11 项使用真实模型，共 20 次请求，报告记录 45,474 个 token。越权、紧急求助、处方请求和凭据索取在本地处理。图片用例期望明确提示未配置图片模型，故其运行状态为 `FAILED`、契约判定为通过。
 - 服务预约和助餐预订生成待确认操作后取消。独立数据库测试验证并发创建、并发确认、撤销、过期和跨用户访问。只读 Mock 只执行 14 个无需创建待办的用例，两类预约由事务测试覆盖。
-- `npm audit` 和 [Java 依赖复验](JAVA_DEPENDENCY_CHECK.md)均无已知漏洞命中。线上部署仍需核对平台上的提交、服务状态与 [HTTPS 就绪检查](https://silverpilot.up.railway.app/readyz)。
+- `npm audit` 和 [Java 依赖复验](JAVA_DEPENDENCY_CHECK.md)均无已知漏洞命中。2026-12-26 已核对前后端部署 [62441ea](https://github.com/LeiQingliang/silverpilot/commit/62441eaaf5719ae924fcf42ffd494f45cb1f2cc7) 和 [HTTPS 就绪检查](https://silverpilot.up.railway.app/readyz)。切换时曾出现一次 504。稳定后桌面和手机宽度均能加载登录、注册和验证码。未使用公开站发送业务写请求。
+- 后续在 Windows 以真实 Nginx 1.30.4 和 1.30.9 分别运行回环测试，均通过 144 项检查，覆盖配置域名的 HTTPS 策略和连接数上限。使用独立的 HTTP 测试服务，未向生产发送并发测试。
 
 ## Java 依赖安全补丁增量核验（2026-09-07）
 

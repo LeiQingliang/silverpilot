@@ -31,6 +31,7 @@ def request(port, path, method="GET", ip="192.0.2.1", body=None, headers=None):
     try:
         connection.request(method, path, body=body, headers=fields)
         response = connection.getresponse()
+        assert len(response.headers.get_all("Strict-Transport-Security", [])) <= 1, "Duplicate HSTS headers"
         return response.status, dict((k.lower(), v) for k, v in response.getheaders()), response.read()
     finally:
         connection.close()
@@ -71,6 +72,9 @@ class Stub(BaseHTTPRequestHandler):
             self.send_header("Retry-After", "77")
         if status == 405:
             self.send_header("Allow", "PUT")
+        # Simulate an upstream policy. Only the edge should decide which
+        # hostname gets HSTS, and clients should see just one field.
+        self.send_header("Strict-Transport-Security", "max-age=42")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
@@ -192,6 +196,23 @@ def protocol_checks(port):
         expect(port, route, 413, method="POST", headers={"Content-Length": str(size)})
 
 
+def wait_for_log(path, marker, minimum=1, timeout=2.0):
+    """Nginx can finish the response before appending the corresponding line."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            content = path.read_text(errors="replace")
+        except FileNotFoundError:
+            content = ""
+        # Only a complete record is evidence, including for the privacy check.
+        complete = content.rpartition("\n")[0]
+        if complete.count(marker) >= minimum:
+            return complete
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"{path.name}: expected {minimum} complete records containing {marker!r}")
+        time.sleep(.02)
+
+
 def bounded_burst(port, requests, root, zone):
     # Nginx can admit the initial request in addition to `burst`, and elapsed
     # milliseconds can refill a bucket. Check bounded rejection and the actual
@@ -205,7 +226,7 @@ def bounded_burst(port, requests, root, zone):
     for status, headers, _ in results:
         if status == 429:
             assert int(headers["retry-after"]) >= 1
-    assert f'by zone "{zone}"' in (root / "logs/error.log").read_text(), (zone, statuses)
+    wait_for_log(root / "logs/error.log", f'by zone "{zone}"')
 
 
 def run_local(binary, docker_image=None):
@@ -217,7 +238,8 @@ def run_local(binary, docker_image=None):
         echo = json.loads(result[2])
         assert echo["path"].startswith("/echo?")
         assert echo["ip"] == echo["forwarded"] == "192.0.2.1" and echo["proto"] == "https"
-        assert "synthetic-query-secret" not in (root / "logs/access.log").read_text()
+        logged = wait_for_log(root / "logs/access.log", '"GET /echo" 200 ')
+        assert "synthetic-query-secret" not in logged
         assert expect(port, "/api/limited", 429)[1]["retry-after"] == "77"
         assert expect(port, "/api/method", 405)[1]["allow"] == "PUT"
         assert json.loads(expect(port, "/api/echo", 200, ip="a" * 300)[2])["ip"] == "127.0.0.1"
@@ -226,6 +248,15 @@ def run_local(binary, docker_image=None):
         expect(port, "/api/activity/findAll", 200, method="POST", body=b"x" * 262144, ip="192.0.2.3")
         expect(port, "/api/upload/image", 200, method="POST", body=b"x" * 300000, ip="192.0.2.4")
         checks += 30
+    with local_edge(binary, docker_image) as (port, _, _):
+        for path, status in (("/login", 200), ("/app.js", 200), ("/readyz", 200),
+                             ("/image/example.jpg", 200), ("/api/mcp", 404)):
+            public = expect(port, path, status, headers={"Host": "public.example.test"})[1]
+            assert public.get("strict-transport-security") == "max-age=31536000; includeSubDomains"
+            assert "strict-transport-security" not in expect(port, path, status)[1]
+            checks += 2
+        assert "strict-transport-security" not in expect(port, "/readyz", 200, headers={"Host": "healthcheck.railway.app"})[1]
+        checks += 1
     groups = [
         ("login", "POST", ["/api/user/login/a", "/API/USER/LOGIN/b/", "/api//user/login/c", "/api/user/%6cogin/d"], 6, "login_rate"),
         ("captcha", "GET", [f"/api/user/getVerificationCode/key-{i}" for i in range(6)], 8, "captcha_rate"),
@@ -260,7 +291,7 @@ def run_local(binary, docker_image=None):
             results = list(pool.map(lambda i: request(port, "/app.js", ip="192.0.2.1" if per_ip else f"198.18.{i // 254}.{i % 254 + 1}"), range(count)))
             assert all(r[0] in (200, 429) for r in results)
             assert any(r[0] == 429 for r in results)
-            assert f'by zone "{zone}"' in (root / "logs/error.log").read_text()
+            wait_for_log(root / "logs/error.log", f'by zone "{zone}"')
             checks += 1
     # Concurrency tests retain requests only in this stub. The log proves the
     # connection limiter, rather than merely another rate bucket, rejected it.
@@ -268,13 +299,18 @@ def run_local(binary, docker_image=None):
         with local_edge(binary, docker_image) as (port, upstream, root), ThreadPoolExecutor(max_workers=count) as pool:
             futures = [pool.submit(request, port, route, "POST", "192.0.2.1" if same_ip else f"192.0.2.{i + 1}",
                                    None, {"X-QA-Hold": "yes"}) for i in range(count)]
-            with upstream.condition:
-                assert upstream.condition.wait_for(lambda: upstream.held == count, timeout=5), "Stub requests did not arrive"
-            if not same_ip:
-                time.sleep(2.1)  # Refill the shared AI rate bucket to isolate concurrency.
-            expect(port, route, 429, method="POST", ip="192.0.2.1" if same_ip else "192.0.2.99")
-            assert "conn=REJECTED" in (root / "logs/access.log").read_text(), "Connection cap did not reject"
-            upstream.release.set()
+            try:
+                with upstream.condition:
+                    assert upstream.condition.wait_for(lambda: upstream.held == count, timeout=5), "Stub requests did not arrive"
+                if not same_ip:
+                    time.sleep(2.1)  # Refill the shared AI rate bucket to isolate concurrency.
+                expect(port, route, 429, method="POST", ip="192.0.2.1" if same_ip else "192.0.2.99")
+                zone = "api_client_connections" if same_ip else "ai_connections"
+                wait_for_log(root / "logs/error.log", f'by zone "{zone}"')
+                logged = wait_for_log(root / "logs/access.log", "conn=REJECTED")
+                assert any('" 429 ' in line and "conn=REJECTED" in line for line in logged.splitlines())
+            finally:
+                upstream.release.set()
             assert all(f.result()[0] == 200 for f in futures)
             checks += 2
     with local_edge(binary, docker_image) as (port, _, root):
@@ -292,7 +328,7 @@ def run_local(binary, docker_image=None):
                 assert not data or b" 408 " in data, data[:100]
         with ThreadPoolExecutor(max_workers=2) as pool:
             list(pool.map(slow_request, (False, True)))
-        assert (root / "logs/access.log").read_text().count(" 408 ") == 2
+        assert wait_for_log(root / "logs/access.log", " 408 ", minimum=2).count(" 408 ") == 2
         checks += 2
     print(f"PASS: {checks} local Nginx edge checks (protocol, body bounds, IP/global rate, connection caps, slow requests)")
 

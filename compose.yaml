@@ -2,7 +2,7 @@ name: ${COMPOSE_PROJECT_NAME:-silverpilot}
 
 services:
   mysql:
-    image: silverpilot-mysql:9.7.2
+    image: silverpilot-mysql:9.7.4.1
     build:
       context: ./database
       dockerfile: Dockerfile
@@ -32,7 +32,7 @@ services:
     networks: [silverpilot]
 
   redis:
-    image: silverpilot-redis:8.2.9
+    image: silverpilot-redis:8.2.13
     build:
       context: ./redis
       dockerfile: Dockerfile

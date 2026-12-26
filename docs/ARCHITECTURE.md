@@ -35,8 +35,8 @@ flowchart TB
         MOCK[显式 Mock]
     end
 
-    MYSQL[(MySQL 9.7.2 LTS)]
-    REDIS[(Redis 8.2.9 Extended)]
+    MYSQL[(MySQL 9.7.4.1 LTS)]
+    REDIS[(Redis 8.2.13 Extended)]
     KB[(审核 Markdown 知识包)]
     WB[WorkBuddy]
 

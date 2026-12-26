@@ -1,6 +1,6 @@
 param(
     [string]$EnvironmentFile = (Join-Path $PSScriptRoot '..\.env.docker'),
-    [string]$ExpectedVersion = '8.2.9',
+    [string]$ExpectedVersion = '8.2.13',
     [switch]$RequireOnlyRedis
 )
 

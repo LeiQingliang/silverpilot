@@ -1,4 +1,4 @@
-# Redis 8.2.9 Extended 镜像
+# Redis 8.2.13 Extended 镜像
 
 [返回项目主页](../README.md) · [部署说明](../docs/DEPLOYMENT.md) · [版本策略](../docs/VERSION_POLICY.md)
 
@@ -6,19 +6,19 @@
 
 除非另有说明，本文 PowerShell 命令均从项目根目录执行。
 
-文档快照：2026-08-20 已按当前 `runtime-versions.json`、Dockerfile、官方源码哈希和实际运行门禁核对；运行实例已复验为 Redis 8.2.9、认证 `PONG`、AOF 开启且仅绑定 `127.0.0.1:6380`。
+2026-12-26 已核对 Redis 8.2.13 源码归档与官方 SHA-256。版本号指本次构建基线。已有实例需要另行验证认证、AOF 与实际服务端版本。带数据的实例应先备份并演练恢复，保留原卷。
 
 本目录只负责构建项目实际使用的 Redis Core。可复现路径固定从 Redis 官方发布源码和官方 SHA-256 构建，不依赖某个 Docker Official Image 标签在某天是否已同步。后续如果调整版本，必须同时更新源码 URL、哈希、镜像标签和版本门禁。
 
 ## 构建来源
 
-`Dockerfile` 从 `https://download.redis.io/releases/redis-8.2.9.tar.gz` 下载官方源码，并固定校验 Redis 官方 `redis-hashes` 仓库公布的 SHA-256：
+`Dockerfile` 从 `https://download.redis.io/releases/redis-8.2.13.tar.gz` 下载官方源码，并固定校验 Redis 官方 `redis-hashes` 仓库公布的 SHA-256：
 
 ```text
-531b314e5557ad76d941f605b3e3162ac61dc141f37c407e1f91fcfe17ea8c30
+34b9e449ed87a2ff452ad703a52823248a2b5d14c4652d401d99a71e5f42dacf
 ```
 
-构建启用 TLS，使用 Alpine 3.24.1 修复包，并保留 `redis-server`、`redis-cli`、`redis-benchmark`、`redis-sentinel`、`redis-check-rdb` 与 `redis-check-aof`。入口脚本启动时只修复持久化卷 `/data` 的属主，随后通过 `su-exec` 降权到 UID 999；Redis 不以 root 身份运行。Redis 官方将 8.2 归入 Extended 支持线，而不是名为 LTS 的发布通道。版本选择与重新核验入口见[版本策略](../docs/VERSION_POLICY.md)。
+构建启用 TLS，使用 Alpine 3.24.4 修复包，并保留 `redis-server`、`redis-cli`、`redis-benchmark`、`redis-sentinel`、`redis-check-rdb` 与 `redis-check-aof`。入口脚本启动时只修复持久化卷 `/data` 的属主，随后通过 `su-exec` 降权到 UID 999；Redis 不以 root 身份运行。Redis 官方将 8.2 归入 Extended 支持线，而不是名为 LTS 的发布通道。版本选择与重新核验入口见[版本策略](../docs/VERSION_POLICY.md)。
 
 该镜像不包含 Redis Stack 的 Search、JSON 或向量模块。当前后端只使用 Redis 的限流、过期、删除和健康检查命令，因此不应为未使用模块扩大镜像与攻击面。
 
