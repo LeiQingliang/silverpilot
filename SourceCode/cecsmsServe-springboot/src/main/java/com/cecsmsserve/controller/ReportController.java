@@ -44,7 +44,7 @@ public class ReportController {
             IReportService reportService,
             IUserService userService,
             DeepSeekClient deepSeekClient,
-            @Value("${deepseek.api.model:deepseek-v4-flash}") String model,
+            @Value("${deepseek.api.model:deepseek-flash}") String model,
             @Value("${deepseek.api.thinking-enabled:false}") boolean thinkingEnabled) {
         this.reportService = reportService;
         this.userService = userService;

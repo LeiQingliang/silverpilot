@@ -42,7 +42,7 @@ class DeepSeekClientTests {
 
         DeepSeekClient client = client("test-api-key");
         Map<String, Object> response = client.chatCompletion(Map.of(
-                "model", "deepseek-v4-flash",
+                "model", "deepseek-flash",
                 "messages", java.util.List.of(Map.of("role", "user", "content", "你好"))));
 
         assertEquals("Bearer test-api-key", authorization.get());

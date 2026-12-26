@@ -259,7 +259,7 @@ function Write-IdeaHostProfile {
     }
     $mockEnabled = Get-EnvironmentBoolean $values 'SILVERPILOT_AI_MOCK_ENABLED' 'false'
     $deepseekKey = Get-EnvironmentValueOrDefault $values 'SILVERPILOT_DEEPSEEK_API_KEY' ''
-    $deepseekModel = Get-EnvironmentValueOrDefault $values 'SILVERPILOT_DEEPSEEK_MODEL' 'deepseek-v4-flash'
+    $deepseekModel = Get-EnvironmentValueOrDefault $values 'SILVERPILOT_DEEPSEEK_MODEL' 'deepseek-flash'
     $deepseekThinking = Get-EnvironmentBoolean $values 'SILVERPILOT_DEEPSEEK_THINKING_ENABLED' 'false'
     $doubaoKey = Get-EnvironmentValueOrDefault $values 'SILVERPILOT_DOUBAO_API_KEY' ''
     $doubaoModel = Get-EnvironmentValueOrDefault $values 'SILVERPILOT_DOUBAO_MODEL' ''
