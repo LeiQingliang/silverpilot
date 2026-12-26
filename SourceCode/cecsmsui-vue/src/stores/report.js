@@ -68,10 +68,13 @@ export const useReportStore = defineStore('report', {
             }
         },
         async selectReport(uId) {
+            this.reportData = []
             const path = '/report/selectByuId/' + uId
             const { data: res } = await $axios.get(path)
             if (res.code === 200 || res.code === 100) {
-                this.reportData = res.result
+                this.reportData = res.result || []
+            } else {
+                ElMessage.warning(res.msg || '无法读取健康报告')
             }
         },
     }

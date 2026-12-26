@@ -38,7 +38,7 @@ const buildToken = (userId) => {
   const now = Math.floor(Date.now() / 1000)
   const header = encodeJson({ alg: 'HS256', typ: 'JWT' })
   const payload = encodeJson({
-    iss: 'cecsms-serve',
+    iss: 'cecsms-serve', sessionVersion: 0,
     sub: String(userId),
     aud: String(userId),
     iat: now,

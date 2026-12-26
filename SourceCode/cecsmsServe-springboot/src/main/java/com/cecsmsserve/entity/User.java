@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.io.Serializable;
@@ -92,38 +93,32 @@ public class User implements Serializable {
     @TableField(exist = false)
     private String token;
 
-    // =============== 添加缺失的方法 ===============
+    @TableField(exist = false)
+    @JsonIgnore
+    private long sessionVersion;
 
-    /**
-     * 兼容Controller中的getRole()调用
-     * 返回roleId字段的值
-     */
+    public long getSessionVersion() {
+        return sessionVersion;
+    }
+
+    public void setSessionVersion(long sessionVersion) {
+        this.sessionVersion = sessionVersion;
+    }
+
+    public boolean hasActiveRole() {
+        return roleId != null && roleId >= 1 && roleId <= 4;
+    }
+
+    // Java-only compatibility aliases. JSON has one canonical property per field.
+    @JsonIgnore
     public Integer getRole() {
-        return this.roleId;
+        return roleId;
     }
 
-    /**
-     * 兼容Controller中的getPhone()调用
-     * 返回telephone字段的值
-     */
+    @JsonIgnore
     public String getPhone() {
-        return this.telephone;
+        return telephone;
     }
-
-    /**
-     * 为了方便，也可以添加setRole方法
-     */
-    public void setRole(Integer role) {
-        this.roleId = role;
-    }
-
-    /**
-     * 为了方便，也可以添加setPhone方法
-     */
-    public void setPhone(String phone) {
-        this.telephone = phone;
-    }
-    // =============== 结束添加的方法 ===============
 
     public String getToken() {
         return token;
@@ -239,18 +234,6 @@ public class User implements Serializable {
 
     @Override
     public String toString() {
-        return "User{" +
-                "id=" + id +
-                ", roleId=" + roleId +
-                ", username='" + username + '\'' +
-                ", name='" + name + '\'' +
-                ", sex=" + sex +
-                ", birthday=" + birthday +
-                ", age=" + age +
-                ", telephone='" + telephone + '\'' +
-                ", address='" + address + '\'' +
-                ", department='" + department + '\'' +
-                ", point=" + point +
-                '}';
+        return "User{id=" + id + ", roleId=" + roleId + "}";
     }
 }

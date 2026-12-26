@@ -49,7 +49,7 @@
               </el-col>
               <el-col :xs="24" :sm="12">
                 <el-form-item label="密码" prop="password">
-                  <el-input v-model="form.password" type="password" placeholder="8-72位独立密码" autocomplete="new-password" maxlength="72" show-password clearable />
+                  <el-input v-model="form.password" type="password" placeholder="至少8个字符，最多72字节" autocomplete="new-password" maxlength="72" show-password clearable />
                 </el-form-item>
               </el-col>
               <el-col :xs="24" :sm="12">
@@ -93,6 +93,7 @@
 </template>
 
 <script setup>
+import { newUsernameRules, newPasswordRules } from '@/utils/accountRules.js'
 import { onBeforeUnmount, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
@@ -130,14 +131,8 @@ const validatePass2 = (_rule, value, callback) => {
 }
 
 const rules = reactive({
-  username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { pattern: /^[a-zA-Z0-9_]{5,32}$/, message: '5-32位字母、数字或下划线', trigger: 'blur' }
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 8, max: 72, message: '密码需8-72位，请使用独立密码', trigger: 'blur' }
-  ],
+  username: newUsernameRules,
+  password: newPasswordRules,
   checkPass: [{ validator: validatePass2, required: true, trigger: 'change' }],
   idNum: [
     { required: true, message: '请输入虚构测试证件号码', trigger: 'blur' },

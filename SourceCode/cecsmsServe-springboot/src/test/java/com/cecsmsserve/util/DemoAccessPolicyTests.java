@@ -63,8 +63,9 @@ class DemoAccessPolicyTests {
         IUserService service = mock(IUserService.class);
         JWTUtil jwt = mock(JWTUtil.class);
         User demo = user(1, 1, "renamed_account");
-        when(jwt.getUserId("demo-session")).thenReturn(1);
+        when(jwt.session("demo-session")).thenReturn(new JWTUtil.Session(1, 0));
         when(service.getById(1)).thenReturn(demo);
+        when(service.findActiveSession(1)).thenReturn(demo);
         UserController controller = new UserController(service,
                 mock(AuthenticationRateLimiter.class), mock(CaptchaService.class));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller)
@@ -88,10 +89,12 @@ class DemoAccessPolicyTests {
     void demoRoleChangesDoNotRemoveRestrictionAndPrivateOwnerStillWorks() throws Exception {
         IUserService service = mock(IUserService.class);
         JWTUtil jwt = mock(JWTUtil.class);
-        when(jwt.getUserId("viewer-session")).thenReturn(17);
-        when(jwt.getUserId("owner-session")).thenReturn(19);
+        when(jwt.session("viewer-session")).thenReturn(new JWTUtil.Session(17, 0));
+        when(jwt.session("owner-session")).thenReturn(new JWTUtil.Session(19, 0));
         when(service.getById(17)).thenReturn(user(17, 1, "changed_name"));
+        when(service.findActiveSession(17)).thenReturn(user(17, 1, "changed_name"));
         when(service.getById(19)).thenReturn(user(19, 1, "private_owner"));
+        when(service.findActiveSession(19)).thenReturn(user(19, 1, "private_owner"));
         when(service.update(any(User.class))).thenReturn(new CommonResult<>());
         UserController controller = new UserController(service,
                 mock(AuthenticationRateLimiter.class), mock(CaptchaService.class));
@@ -110,8 +113,9 @@ class DemoAccessPolicyTests {
     void regularUsersRetainExistingOwnershipChecksAndSharedLoginStillAuthenticates() throws Exception {
         IUserService service = mock(IUserService.class);
         JWTUtil jwt = mock(JWTUtil.class);
-        when(jwt.getUserId("regular-session")).thenReturn(20);
+        when(jwt.session("regular-session")).thenReturn(new JWTUtil.Session(20, 0));
         when(service.getById(20)).thenReturn(user(20, 4, "regular_user"));
+        when(service.findActiveSession(20)).thenReturn(user(20, 4, "regular_user"));
         UserController controller = new UserController(service,
                 mock(AuthenticationRateLimiter.class), mock(CaptchaService.class));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller)
@@ -121,8 +125,9 @@ class DemoAccessPolicyTests {
                 .andExpect(jsonPath("$.code").value(403));
         verify(service, never()).update(any(User.class));
 
-        when(jwt.getUserId("demo-session")).thenReturn(1);
+        when(jwt.session("demo-session")).thenReturn(new JWTUtil.Session(1, 0));
         when(service.getById(1)).thenReturn(user(1, 1, "admin"));
+        when(service.findActiveSession(1)).thenReturn(user(1, 1, "admin"));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/user/selectById/1");
         request.addHeader("Authorization", "Bearer demo-session");
         assertTrue(new JWTInterceptor(service, jwt, policy).preHandle(

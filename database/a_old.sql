@@ -783,6 +783,15 @@ INSERT INTO `sys_function` VALUES (21, '智能服务运营', NULL, 1, 'Operation
 INSERT INTO `sys_function` VALUES (22, '小伴运营中心', '/AgentOperationsView', 21, NULL, 61, 1);
 
 -- ----------------------------
+-- Account state is independent of business roles and order history.
+DROP TABLE IF EXISTS `account_state`;
+CREATE TABLE IF NOT EXISTS account_state (
+    user_id INT NOT NULL,
+    session_version BIGINT NOT NULL DEFAULT 0,
+    disabled BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (user_id)
+);
+
 -- Table structure for user
 -- ----------------------------
 DROP TABLE IF EXISTS `user`;

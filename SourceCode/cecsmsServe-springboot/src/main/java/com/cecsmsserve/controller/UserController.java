@@ -160,7 +160,7 @@ public class UserController {
 
     @GetMapping("/selectByUsername/{username}")
     public CommonResult<?> selectByUsername(@PathVariable String username, HttpServletRequest request) {
-        if (isStaff(request)) {
+        if (isStaff(request) && !JWTInterceptor.isDemo(request)) {
             return service.selectByUsername(username);
         }
         User current = currentUser(request);
@@ -210,6 +210,9 @@ public class UserController {
             HttpServletRequest request) {
         if (!isStaff(request)) {
             return CommonResult.forbidden();
+        }
+        if (JWTInterceptor.isDemo(request)) {
+            return CommonResult.forbidden("演示账号不提供真实姓名或证件号搜索");
         }
         String query = searchName == null ? "" : searchName.trim();
         if (query.isEmpty() || query.length() > 50) {

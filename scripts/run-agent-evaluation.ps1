@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$BaseUrl = 'http://127.0.0.1:8083',
     [string]$Provider = 'auto',
     [int]$UserId = 17,
@@ -18,7 +18,7 @@ function ConvertTo-Base64Url([byte[]]$Bytes) {
 function New-LocalJwt([string]$Secret, [int]$SubjectId) {
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     $header = ConvertTo-Base64Url ([Text.Encoding]::UTF8.GetBytes('{"alg":"HS256","typ":"JWT"}'))
-    $payloadObject = @{ iss = 'cecsms-serve'; sub = [string]$SubjectId; aud = @([string]$SubjectId); iat = $now; exp = $now + 1800 }
+    $payloadObject = @{ iss = 'cecsms-serve'; sessionVersion = 0; sub = [string]$SubjectId; aud = @([string]$SubjectId); iat = $now; exp = $now + 1800 }
     $payload = ConvertTo-Base64Url ([Text.Encoding]::UTF8.GetBytes(($payloadObject | ConvertTo-Json -Compress)))
     $unsigned = "$header.$payload"
     $hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($Secret))

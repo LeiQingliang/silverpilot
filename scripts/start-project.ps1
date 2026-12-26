@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet('Choose', 'Local', 'Docker', 'Stop', 'Exit')]
     [string]$Mode = 'Choose',
     [switch]$OpenBrowser,

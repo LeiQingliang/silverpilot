@@ -75,3 +75,10 @@ CREATE TABLE IF NOT EXISTS agent_feedback_event (
     PRIMARY KEY (id),
     KEY idx_agent_feedback_event (feedback_id, created_at)
 );
+
+CREATE TABLE IF NOT EXISTS account_state (
+    user_id INT NOT NULL,
+    session_version BIGINT NOT NULL DEFAULT 0,
+    disabled BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (user_id)
+);

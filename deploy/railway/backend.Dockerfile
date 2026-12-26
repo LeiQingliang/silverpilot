@@ -56,6 +56,7 @@ ENV JAVA_HOME=/opt/java/openjdk \
     CECSMS_UPLOAD_DIR=/app/uploads \
     CECSMS_REDIS_ENABLED=true \
     CECSMS_REDIS_HEALTH_ENABLED=true \
+    CECSMS_DEMO_READ_ONLY_ENABLED=true \
     CECSMS_AI_MOCK_ENABLED=false
 WORKDIR /app
 USER root

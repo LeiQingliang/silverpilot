@@ -40,7 +40,7 @@
           >
             <el-form-item prop="loginName">
               <el-input
-                v-model="ruleForm.loginName"
+                v-model.trim="ruleForm.loginName"
                 placeholder="用户名 / 手机号"
                 :prefix-icon="Avatar"
                 class="custom-input"
@@ -109,6 +109,7 @@
 </template>
 
 <script setup>
+import { loginNameRules, loginPasswordRules } from '@/utils/accountRules.js'
 import FrontHeaderMenu from '@/components/front/home/FrontHeaderMenu.vue'
 import SmartImage from '@/components/common/SmartImage.vue'
 import loginIllustration from '@/assets/img/login5.webp'
@@ -149,14 +150,8 @@ const ruleForm = ref({ loginName: '', password: '', code: '' })
 const submitting = ref(false)
 
 const rules = reactive({
-  loginName: [
-    { required: true, message: '请输入用户名或手机号', trigger: 'blur' },
-    { min: 5, max: 11, message: '5-11个字符', trigger: 'blur' }
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, max: 18, message: '6-18个字符', trigger: 'blur' }
-  ],
+  loginName: loginNameRules,
+  password: loginPasswordRules,
   code: [{ required: true, message: '请输入验证码', trigger: 'blur' }]
 })
 
