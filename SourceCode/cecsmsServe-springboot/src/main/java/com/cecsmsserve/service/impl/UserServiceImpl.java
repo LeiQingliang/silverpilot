@@ -98,21 +98,42 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
     @Override
     public CommonResult<User> login(String loginName, String password) {
-        if (loginName == null || loginName.isBlank() || password == null || password.isBlank()) {
-            return CommonResult.validateFailed("用户名和密码不能为空");
+        try {
+            return authenticate(new SignInInput(loginName, password));
+        } catch (InvalidSignInInput ex) {
+            return CommonResult.validateFailed(ex.getMessage());
         }
-        loginName = loginName.trim();
-        if (!loginName.matches(USERNAME) || !validPassword(password, 6)) {
-            return CommonResult.validateFailed("账号或密码格式不正确");
-        }
-        return authenticate(loginName, password);
     }
 
-    /** All accepted input shapes use one active-account lookup and one mandatory password check. */
-    private CommonResult<User> authenticate(String identifier, String password) {
-        User user = userMapper.selectActiveByIdentifier(identifier, identifier.matches(PHONE_LOGIN));
+    /** Only well-formed credentials can cross the authentication boundary. */
+    private static final class SignInInput {
+        private final String identifier;
+        private final String password;
+
+        SignInInput(String loginName, String password) {
+            if (loginName == null || loginName.isBlank() || password == null || password.isBlank()) {
+                throw new InvalidSignInInput("用户名和密码不能为空");
+            }
+            this.identifier = loginName.trim();
+            if (!identifier.matches(USERNAME) || !validPassword(password, 6)) {
+                throw new InvalidSignInInput("账号或密码格式不正确");
+            }
+            this.password = password;
+        }
+    }
+
+    private static final class InvalidSignInInput extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+
+        InvalidSignInInput(String message) {
+            super(message);
+        }
+    }
+
+    private CommonResult<User> authenticate(SignInInput input) {
+        User user = userMapper.selectActiveByIdentifier(input.identifier, input.identifier.matches(PHONE_LOGIN));
         // Always run the same encoder check for well-formed attempts, including absent or locked users.
-        boolean matches = passwordMatches(password, user == null ? null : user.getPassword());
+        boolean matches = passwordMatches(input.password, user == null ? null : user.getPassword());
         CommonResult<User> result = new CommonResult<>();
         if (!matches || user == null || !user.hasActiveRole()) {
             result.setNotFound();
@@ -328,7 +349,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         return name != null && name.trim().matches(USERNAME) && !name.trim().matches(PHONE_LOGIN);
     }
 
-    private boolean validPassword(String password, int minimum) {
+    private static boolean validPassword(String password, int minimum) {
         return password != null && password.length() <= 72 && !password.isBlank()
                 && password.codePointCount(0, password.length()) >= minimum
                 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
