@@ -394,7 +394,15 @@ const run = async () => {
 
   await runCheck('Agent runtime status through /api', async () => {
     const { data } = await request('/api/chat/status', { token: userToken })
-    assert.equal(data.configured, true)
+    assert.ok(Array.isArray(data.providers) && data.providers.length > 0)
+    assert.equal(typeof data.configured, 'boolean')
+    assert.equal(data.configured, data.providers.some(provider => provider.configured === true))
+    if (process.env.SILVERPILOT_AI_MOCK_ENABLED === 'true') {
+      assert.ok(data.providers.some(provider => provider.id === 'mock' && provider.configured))
+    }
+    if (process.env.SILVERPILOT_DEEPSEEK_API_KEY || process.env.CECSMS_QA_LIVE_REPORT_AI === 'true') {
+      assert.ok(data.providers.some(provider => provider.id === 'deepseek' && provider.configured))
+    }
     assert.ok(Number(data.capabilityCount) >= 13)
     assert.equal(data.knowledge?.ready, true)
   })

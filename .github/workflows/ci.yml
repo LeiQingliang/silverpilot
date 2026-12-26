@@ -212,6 +212,8 @@ jobs:
           lines = []
           for line in Path('.env.docker.example').read_text().splitlines():
               name = line.partition('=')[0]
+              if name == 'SILVERPILOT_AI_MOCK_ENABLED':
+                  line = name + '=true'
               if name.endswith(('_PASSWORD', '_JWT_SECRET', '_MCP_API_KEY')):
                   secret = secrets.token_hex(32)
                   print('::add-mask::' + secret)
@@ -219,7 +221,17 @@ jobs:
               lines.append(line)
           Path('.env.docker.ci').write_text('\n'.join(lines) + '\n')
           PY
-          docker compose --env-file .env.docker.ci --profile full config --quiet
+          # Only the disposable mock stack needs enough minute capacity for the 16-case suite.
+          # The separate Redis job exercises the real budget and concurrency limits.
+          cat > compose.ci.yaml <<'YAML'
+          services:
+            backend:
+              environment:
+                CECSMS_AI_USER_PER_MINUTE: "20"
+                CECSMS_AI_IP_PER_MINUTE: "20"
+                CECSMS_AGENT_RATE_LIMIT: "20"
+          YAML
+          docker compose --env-file .env.docker.ci -f compose.yaml -f compose.ci.yaml --profile full config --quiet
 
       - name: Start isolated MySQL
         run: docker compose --env-file .env.docker.ci up -d --wait --wait-timeout 240 mysql
@@ -245,13 +257,18 @@ jobs:
           bash ./mvnw -B -ntp -Dtest=AgentActionServiceTests test
 
       - name: Build and verify the full local Compose stack
-        run: docker compose --env-file .env.docker.ci --profile full up -d --build --wait --wait-timeout 300
+        run: docker compose --env-file .env.docker.ci -f compose.yaml -f compose.ci.yaml --profile full up -d --build --wait --wait-timeout 300
 
       - name: Verify UI, API, media, AI status and database changes
         shell: pwsh
         run: |
           ./scripts/verify-running-stack.ps1 -EnvironmentFile ./.env.docker.ci -FullAudit
           ./scripts/verify-database-crud.ps1 -EnvironmentFile ./.env.docker.ci
+
+      - name: Verify all isolated AI contracts without external provider credentials
+        shell: pwsh
+        run: |
+          ./scripts/run-agent-evaluation.ps1 -BaseUrl http://127.0.0.1:8083 -EnvFile ./.env.docker.ci -Provider mock -MaxCases 0 -ReportPath "$env:RUNNER_TEMP/evaluation.json"
 
       - name: Clean up containers
         if: always()
