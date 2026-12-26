@@ -1,5 +1,6 @@
 package com.cecsmsserve.controller;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.entity.UserActivity;
 import com.cecsmsserve.service.IActivityService;
@@ -15,17 +16,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.Set;
 
 @RestController
 @RequestMapping("/userActivity")
 public class UserActivityController {
 
-    private static final Set<String> ALLOWED_FILTER_STATES = Set.of(
-            "报名成功", "报名审核中", "已取消报名", "未开始", "进行中", "已结束");
+    private static final Set<String> REGISTRATION_STATES = Set.of("报名成功", "报名审核中", "已取消报名");
+    private static final Set<String> ACTIVITY_STATES = Set.of("未开始", "报名截止", "进行中", "已结束", "已取消");
 
     private final IUserActivityService service;
     private final IActivityService activityService;
@@ -65,7 +64,7 @@ public class UserActivityController {
         if (!mayReadUser(request, uId)) {
             return CommonResult.forbidden();
         }
-        if (!ALLOWED_FILTER_STATES.contains(state)) {
+        if (state == null || !REGISTRATION_STATES.contains(state)) {
             return CommonResult.validateFailed("报名状态无效");
         }
         return service.selectByUIdBymyState(uId, state);
@@ -79,7 +78,7 @@ public class UserActivityController {
         if (!mayReadUser(request, uId)) {
             return CommonResult.forbidden();
         }
-        if (!ALLOWED_FILTER_STATES.contains(state)) {
+        if (state == null || !ACTIVITY_STATES.contains(state)) {
             return CommonResult.validateFailed("活动状态无效");
         }
         return service.selectByUIdByState(uId, state);
@@ -114,8 +113,9 @@ public class UserActivityController {
         UserActivity registration = new UserActivity();
         registration.setuId(userId);
         registration.setaId(requestBody.getaId());
-        registration.setEnterDate(LocalDate.now());
-        registration.setEnterTime(LocalTime.now().withNano(0));
+        var timestamp = BusinessTime.now();
+        registration.setEnterDate(timestamp.toLocalDate());
+        registration.setEnterTime(timestamp.toLocalTime());
         return service.insert(registration);
     }
 
@@ -139,8 +139,8 @@ public class UserActivityController {
         if (activity == null) {
             return CommonResult.notFound("活动不存在");
         }
-        if (!isBeforeActivityStart(activity)) {
-            return CommonResult.validateFailed("活动已开始，不能取消报名");
+        if (!Integer.valueOf(1).equals(activity.getState()) || !isBeforeActivityStart(activity)) {
+            return CommonResult.validateFailed("活动已开始或报名已截止，不能取消报名");
         }
 
         UserActivity update = new UserActivity();
@@ -152,11 +152,10 @@ public class UserActivityController {
     }
 
     private boolean isBeforeActivityStart(Activity activity) {
-        if (activity.getActivityDate() == null) {
+        if (activity.getActivityDate() == null || activity.getStartTime() == null) {
             return false;
         }
-        LocalTime start = activity.getStartTime() == null ? LocalTime.MIN : activity.getStartTime();
-        return LocalDateTime.of(activity.getActivityDate(), start).isAfter(LocalDateTime.now());
+        return LocalDateTime.of(activity.getActivityDate(), activity.getStartTime()).isAfter(BusinessTime.now());
     }
 
     private boolean mayReadUser(HttpServletRequest request, int requestedUserId) {

@@ -80,6 +80,7 @@ public class ProfileVisibilityAdvice implements ResponseBodyAdvice<Object> {
                     row.retain("id", "roleId");
                     row.put("name", "演示用户 #" + id);
                     row.put("username", "demo_" + id);
+                    row.put("readOnlyDemo", true);
                 } else if (id != viewer) {
                     row.retain("id", "name", "roleId", "department");
                 }

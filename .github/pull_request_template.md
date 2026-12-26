@@ -18,9 +18,14 @@ Commands and concise results
 
 ## Checklist
 
-- [ ] The change is scoped and includes tests or an explanation of why tests are unnecessary.
+- [ ] Major features include automated tests. Fixes include regression coverage or a documented limitation.
+- [ ] For documentation-only changes, I checked examples and links.
 - [ ] Documentation and migration notes are updated where needed.
 - [ ] No credentials, production logs, real personal/health data, or unlicensed assets are included.
 - [ ] AI-assisted content, if any, was reviewed and is disclosed.
 - [ ] UI changes include before/after screenshots.
 - [ ] Remaining limitations are stated without overstating validation.
+
+## Independent review
+
+Reviewers should inspect the latest diff, test evidence and rollback implications. Submit a GitHub review for the current revision. Comments and automated checks do not count as approvals. See the [review policy](https://github.com/LeiQingliang/silverpilot/blob/main/GOVERNANCE.md).

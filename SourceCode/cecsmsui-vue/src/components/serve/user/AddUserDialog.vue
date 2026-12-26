@@ -1,9 +1,12 @@
 <template>
     <el-dialog
-        width="35%"
+        width="min(92vw, 610px)"
         v-model="dialogVisible"
         :title="userStore.isEdit ? '修改用户信息' : '添加新用户'"
         :before-close="handleClose"
+        :destroy-on-close="true"
+        :close-on-press-escape="!userStore.saving"
+        :show-close="!userStore.saving"
         draggable
         center
         align-center
@@ -12,7 +15,8 @@
         :lock-scroll="true"
         :close-on-click-modal="false"
     >
-        <el-form :model="formData" ref="ruleFormRef" :rules="rules" status-icon>
+        <el-alert v-if="formData.readOnlyDemo" type="info" :closable="false" title="只读演示账号不能修改人员资料。" />
+        <el-form :disabled="userStore.saving || formData.readOnlyDemo === true" :model="formData" ref="ruleFormRef" :rules="rules" status-icon>
             <el-form-item label="用户名" prop="username" label-width="30%">
                 <el-input v-model.trim="formData.username" class="input" placeholder="5-32位字母、数字或下划线" style="width: 70%" />
             </el-form-item>
@@ -27,7 +31,7 @@
                 <el-input v-model="formData.sex" class="input" placeholder="请输入性别" style="width: 70%" />
             </el-form-item>
             <el-form-item label="年龄" prop="age" label-width="30%">
-                <el-input v-model.number="formData.age" type="number" class="input" placeholder="请输入年龄" style="width: 70%" />
+                <el-input v-model.number="formData.age" :disabled="isEdit && !!formData.birthday" type="number" class="input" placeholder="请输入年龄" style="width: 70%" />
             </el-form-item>
             <el-form-item label="手机号码" prop="telephone" label-width="30%">
                 <el-input v-model="formData.telephone" class="input" placeholder="请输入11位手机号" style="width: 70%" />
@@ -38,10 +42,10 @@
         </el-form>
         <template #footer>
             <span class="dialog-footer">
-                <el-button type="primary" @click="onSubmit(ruleFormRef)">
+                <el-button type="primary" :loading="userStore.saving" :disabled="formData.readOnlyDemo === true" @click="onSubmit(ruleFormRef)">
                     {{ userStore.isEdit ? '保存修改' : '注册' }}
                 </el-button>
-                <el-button @click="resetForm(ruleFormRef)">重置</el-button>
+                <el-button :disabled="userStore.saving || formData.readOnlyDemo === true" @click="resetForm(ruleFormRef)">重置</el-button>
             </span>
         </template>
     </el-dialog>
@@ -49,6 +53,7 @@
 
 <script setup>
 import { newUsernameRules, newPasswordRules } from '@/utils/accountRules.js'
+import { phoneRules } from '@/utils/profile.js'
 import { ref, reactive } from 'vue'
 import { storeToRefs } from "pinia";
 import { useUserStore } from "../../../stores/user.js";
@@ -57,15 +62,8 @@ const { formData, dialogVisible, isEdit } = storeToRefs(userStore)
 
 const ruleFormRef = ref()
 const onSubmit = async (formEl) => {
-    if (!formEl) return
-    await formEl.validate(async (valid) => {
-        if (valid) {
-            // 确保 roleId 为 4（普通用户）
-            userStore.formData.roleId = 4
-            // 统一调用 submitUser，内部根据 isEdit 决定新增或更新
-            await userStore.submitUser()
-        }
-    })
+    if (!formEl || userStore.saving || formData.value.readOnlyDemo) return
+    if (await formEl.validate().catch(() => false)) await userStore.submitUser(4)
 }
 
 const resetForm = (formEl) => {
@@ -74,7 +72,7 @@ const resetForm = (formEl) => {
 }
 
 const handleClose = (done) => {
-    done()
+    if (!userStore.saving) done()
 }
 
 const rules = reactive({
@@ -108,18 +106,7 @@ const rules = reactive({
             trigger: 'blur'
         }
     ],
-    telephone: [
-        {
-            required: true,
-            message: '请输入手机号',
-            trigger: 'blur'
-        },
-        {
-            pattern: /^1[3456789]\d{9}$/,
-            message: '手机号码格式不正确',
-            trigger: 'change'
-        }
-    ],
+    telephone: phoneRules(() => userStore.original.telephone),
     address: [
         {
             required: true,

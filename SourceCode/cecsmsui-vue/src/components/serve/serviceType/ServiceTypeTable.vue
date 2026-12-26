@@ -49,6 +49,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import { storeToRefs } from "pinia"
 import { useServicetypeStore } from "../../../stores/servicetype.js"
 
@@ -62,10 +63,9 @@ const tableRowClassName = ({ rowIndex }) => {
 
 onMounted(async () => {
     try {
-        await servicetypeStore.selectAllFather()
-        await servicetypeStore.fetchChildrenForParents()
-    } catch (error) {
-        console.error('Failed to load data:', error)
+        await servicetypeStore.loadTypeTree()
+    } catch {
+        ElMessage.error('服务类别加载失败，请刷新重试')
     }
 })
 

@@ -15,7 +15,7 @@
 
 **SilverPilot 是面向社区养老服务的开源业务 Agent 平台。** 居民可以用自然语言查活动、约上门服务、订餐和看本人的体检报告。模型调用业务工具，后端校验身份和参数。报名、预约或取消须由居民确认后执行。
 
-**[观看演示（13 分 32 秒）](https://leiqingliang.github.io/silverpilot/)** · [在线体验与账号](#在线体验) · [本地启动](#快速开始) · [系统架构](#系统架构) · [开发与验证](#开发与验证)
+**[观看演示（13 分 32 秒）](https://leiqingliang.github.io/silverpilot/)** · [在线体验与账号](#在线体验) · [本地启动](#快速开始) · [系统架构](#系统架构) · [开发与验证](#开发与验证) · [English guide](docs/QUICKSTART.en.md)
 
 <p align="center">
   <a href="docs/screenshots/agent-workspace-20260821-0202.png"><img src="docs/screenshots/agent-workspace-20260821-0202.png" width="800" alt="居民端小伴工作台。左侧可查询活动、上门服务、膳食和体检报告，右侧显示办理进度。" /></a>
@@ -171,7 +171,7 @@ Pop-Location
 | --- | --- |
 | 部署与排障 | [本地部署](docs/DEPLOYMENT.md) · [Railway 部署](deploy/railway/README.md) · [公网入口与配额](deploy/railway/EDGE_PROTECTION.md) |
 | 修改模型、知识或运营流程 | [Provider 接入](docs/LLM_PROVIDER_INTEGRATION.md) · [运营指标与复测](docs/AI_OPERATIONS_WORKFLOW.md) · [AI 运营扩展验证](docs/AI_OPERATIONS_VALIDATION.md) · [CatPaw / LongCat](catpaw/README.md) |
-| 准备贡献或发布 | [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [版本策略](docs/VERSION_POLICY.md) · [发布与回滚](docs/RELEASE_PROCESS.md) · [变更记录](CHANGELOG.md) |
+| 准备贡献或发布 | [贡献指南](CONTRIBUTING.md) · [评审与治理](GOVERNANCE.md) · [OpenSSF 自评进度](https://www.bestpractices.dev/en/projects/18736/passing) · [行为准则](CODE_OF_CONDUCT.md) · [版本策略](docs/VERSION_POLICY.md) · [发布与回滚](docs/RELEASE_PROCESS.md) · [变更记录](CHANGELOG.md) |
 | 获取支持或报告漏洞 | [使用支持](SUPPORT.md) · [安全策略](SECURITY.md) · [私密报告漏洞](https://github.com/LeiQingliang/silverpilot/security/advisories/new) |
 | 下载演示素材 | [高清 MP4（约 296 MB）](https://github.com/LeiQingliang/silverpilot/releases/download/demo-video-2026-11-04/silverpilot-demo-original.mp4) · [归档与校验文件](https://github.com/LeiQingliang/silverpilot/releases/tag/demo-video-2026-11-04) |
 

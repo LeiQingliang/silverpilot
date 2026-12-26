@@ -4,8 +4,9 @@
     v-model="dialogVisible"
     :title="dialogTitle"
     align-center
-    width="30%"
-    :before-close="handleClose"
+    width="min(500px, 94vw)"
+    :before-close="cancelDialog"
+    :show-close="!savingType && !uploading"
     :close-on-click-modal="false"
     :close-on-press-escape="false"
     :destroy-on-close="true"
@@ -13,28 +14,29 @@
     :modal-append-to-body="true"
     modal-class="topmost-dialog no-animate-dialog"
   >
-    <el-form :model="formdata" label-width="27%">
+    <el-form :model="formdata" label-position="top" :disabled="savingType" @submit.prevent="toSave">
       <el-form-item label="服务类型名称">
-        <el-input v-model="formdata.serviceName" style="width: 70%;" />
+        <el-input v-model="formdata.serviceName" maxlength="100" autocomplete="off" />
       </el-form-item>
       <el-form-item
-        label="活动图片"
-        label-width="27%"
+        label="服务图片"
         v-if="dialogTitle == '编辑服务子类别' || dialogTitle == '新增服务子类别'"
       >
         <el-upload
           class="avatar-uploader"
           name="imageFile"
           :action="action"
+          :disabled="savingType || uploading"
+          accept="image/jpeg,image/png,image/gif"
+          :on-error="handleImageError"
           :headers="uploadHeaders"
           :show-file-list="false"
           :on-success="handleImageSuccess"
           :before-upload="beforeAvatarUpload"
         >
-          <el-image v-if="formdata.image" :src="formdata.image" class="avatar" />
-          <el-icon v-else class="avatar-uploader-icon">
-            <Plus />
-          </el-icon>
+          <span v-if="uploading" role="status">正在上传…</span>
+          <el-image v-else-if="formdata.image" :src="formdata.image" fit="cover" class="avatar" alt="更换服务图片" />
+          <span v-else class="upload-prompt"><el-icon><Plus /></el-icon>上传服务图片</span>
         </el-upload>
       </el-form-item>
       <el-form-item label="状态">
@@ -46,14 +48,15 @@
     </el-form>
     <template #footer>
       <span class="dialog-footer">
-        <el-button @click="cancelDialog">取消</el-button>
-        <el-button type="primary" @click="toSave">提交</el-button>
+        <el-button :disabled="savingType || uploading" @click="cancelDialog">取消</el-button>
+        <el-button type="primary" :disabled="uploading" :loading="savingType" @click="toSave">提交</el-button>
       </span>
     </template>
   </el-dialog>
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { storeToRefs } from "pinia";
@@ -61,12 +64,18 @@ import { useServicetypeStore } from "../../../stores/servicetype.js";
 import { prepareImageUpload } from '../../../utils/upload.js'
 
 const servicetypeStore = useServicetypeStore()
-const { formdata, dialogTitle, dialogVisible } = storeToRefs(servicetypeStore)
+const { formdata, dialogTitle, dialogVisible, savingType } = storeToRefs(servicetypeStore)
 
+const uploading = ref(false)
 const action = '/api/upload/image'
 const uploadToken = sessionStorage.getItem('token') || localStorage.getItem('token')
 const uploadHeaders = uploadToken ? { Authorization: `Bearer ${uploadToken}` } : {}
+const handleImageError = () => {
+  uploading.value = false
+  ElMessage.error('图片上传失败，请重试')
+}
 const handleImageSuccess = (res) => {
+  uploading.value = false
   if (res?.code === 200 && res.result) {
     servicetypeStore.formdata.image = res.result
   } else {
@@ -75,56 +84,43 @@ const handleImageSuccess = (res) => {
 }
 
 const beforeAvatarUpload = async (file) => {
+  if (uploading.value || savingType.value) return false
+  uploading.value = true
   try {
     return await prepareImageUpload(file)
   } catch (error) {
+    uploading.value = false
     ElMessage.error(error.message || '图片处理失败')
     return false
   }
 }
 
 const cancelDialog = () => {
-  servicetypeStore.dialogVisible = false
-  servicetypeStore.dialogTitle = ''
-  servicetypeStore.formdata = {}
-}
-const handleClose = () => {
+  if (savingType.value || uploading.value) return
   servicetypeStore.dialogVisible = false
   servicetypeStore.dialogTitle = ''
   servicetypeStore.formdata = {}
 }
 
 const toSave = () => {
-  servicetypeStore.save()
+  if (!uploading.value) servicetypeStore.save()
 }
 </script>
 
 <style scoped>
-.avatar-uploader {
-  width: 70%;
-  display: block;
-}
-.avatar {
+.avatar-uploader { width: 100%; }
+.avatar-uploader :deep(.el-upload) {
+  min-height: 92px;
   width: 100%;
-}
-.avatar-uploader .el-upload {
+  background: var(--sp-surface-muted);
   border: 1px dashed var(--el-border-color);
-  border-radius: 6px;
-  cursor: pointer;
-  position: relative;
+  border-radius: 12px;
+  color: var(--sp-brand-strong);
   overflow: hidden;
-  transition: var(--el-transition-duration-fast);
 }
-.avatar-uploader .el-upload:hover {
-  border-color: var(--el-color-primary);
-}
-.el-icon.avatar-uploader-icon {
-  font-size: 28px;
-  color: #8c939d;
-  width: 178px;
-  height: 178px;
-  text-align: center;
-}
+.avatar-uploader :deep(.el-upload:hover) { border-color: var(--el-color-primary); }
+.avatar { width: 100%; height: 136px; }
+.upload-prompt { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 </style>
 
 <!-- 全局样式：禁用弹窗动画，确保最顶层 -->

@@ -1,8 +1,10 @@
 package com.cecsmsserve.service.impl;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.entity.vo.SignedUserList;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cecsmsserve.mapper.ActivityMapper;
 import com.cecsmsserve.mapper.UserActivityMapper;
 import com.cecsmsserve.mapper.UserMapper;
@@ -122,12 +124,15 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
 
     @Override
     public CommonResult<Integer> update(Activity activity) {
-        int i=activityMapper.updateById(activity);
-        CommonResult<Integer> result=new CommonResult<>(i);
-        if(i<=0){
-            result.setNotUpdate();
-        }
-        return result;
+        // Enforce capacity again at write time. Registrations may have changed since the form loaded.
+        var condition = new LambdaUpdateWrapper<Activity>()
+                .eq(Activity::getId, activity.getId())
+                .le(Activity::getSignNum, activity.getLimitNum())
+                .ne(!Integer.valueOf(0).equals(activity.getState()), Activity::getState, 0);
+        int updated = activityMapper.update(activity, condition);
+        return updated == 1
+                ? CommonResult.success(updated)
+                : CommonResult.validateFailed("活动名额或状态已变化，请刷新后重试");
     }
 
     @Override
@@ -157,7 +162,7 @@ public class ActivityServiceImpl extends ServiceImpl<ActivityMapper, Activity> i
                     || activity.getStartTime() == null || activity.getEndTime() == null) {
                 continue;
             }
-            LocalDateTime now=LocalDateTime.now();
+            LocalDateTime now = BusinessTime.now();
             LocalDateTime startTime=LocalDateTime.of(activity.getActivityDate(),activity.getStartTime());
             LocalDateTime endTime=LocalDateTime.of(activity.getActivityDate(),activity.getEndTime());
             if (startTime.isAfter(now)) {

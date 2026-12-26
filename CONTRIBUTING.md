@@ -18,7 +18,7 @@
 .\scripts\start-project.ps1 -Mode Docker
 ```
 
-需要后端断点调试或前端热更新时，请按 [README](README.md#严格-idea--vscode-本地开发) 和 [部署说明](docs/DEPLOYMENT.md) 配置 Local 模式。
+需要后端断点调试或前端热更新时，请按 [README](README.md#开发与验证) 和 [部署说明](docs/DEPLOYMENT.md) 配置 Local 模式。English bug reports, change proposals and reviews are welcome. See the [English guide](docs/QUICKSTART.en.md).
 
 ## 分支与提交
 
@@ -29,7 +29,9 @@
 
 ## 必须通过的检查
 
-安装前端依赖后，在仓库根目录运行：
+重要新功能必须在同一 PR 中添加自动化测试，覆盖正常行为和关键失败路径。修复缺陷应添加能复现原问题的回归用例。只修改文档时，请核对示例、链接和引用版本，并说明没有行为变化。编译器、静态分析和运行测试发现的问题应在合并前处理，确认的中高危安全问题按[安全策略](SECURITY.md)跟进，修复后复测。
+
+在仓库根目录安装前端依赖并运行检查。
 
 ```powershell
 Push-Location SourceCode\cecsmsui-vue
@@ -52,7 +54,7 @@ PR 应说明：
 - UI 改动的前后截图；
 - 是否涉及迁移、兼容性、安全、隐私或第三方许可。
 
-维护者可能要求拆分过大的 PR。合并方式默认使用 squash merge。
+维护者可能要求拆分过大的 PR。合并方式默认使用 squash merge。请按[评审与合并规则](GOVERNANCE.md#评审与合并)在最新提交上完成独立评审，检查通过后再合并。
 
 ## 许可证
 

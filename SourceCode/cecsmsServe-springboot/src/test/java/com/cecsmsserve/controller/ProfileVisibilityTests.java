@@ -83,6 +83,18 @@ class ProfileVisibilityTests {
     }
 
     @Test
+    void onlySharedSessionsReceiveTheReadOnlyProfileMarker() throws Exception {
+        when(users.selectById(17)).thenReturn(new CommonResult<>(user(17, 4)));
+        mvc.perform(get("/user/selectById/17").header("Authorization", "Bearer session-17"))
+                .andExpect(jsonPath("$.result.readOnlyDemo").value(true))
+                .andExpect(jsonPath("$.result.telephone").doesNotExist())
+                .andExpect(jsonPath("$.result.idNum").doesNotExist());
+        mvc.perform(get("/user/selectById/21").header("Authorization", "Bearer session-21"))
+                .andExpect(jsonPath("$.result.readOnlyDemo").doesNotExist())
+                .andExpect(jsonPath("$.result.telephone").value("private-phone"));
+    }
+
+    @Test
     void sharedAccountCannotSearchProfilesOrAnalyzeSomeoneElsesReport() throws Exception {
         Report report = new Report();
         report.setuId(21);

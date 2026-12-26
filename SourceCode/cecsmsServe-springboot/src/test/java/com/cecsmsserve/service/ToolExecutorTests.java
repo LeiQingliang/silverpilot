@@ -1,10 +1,10 @@
 package com.cecsmsserve.service;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.util.result.CommonResult;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Map;
 
@@ -26,7 +26,7 @@ class ToolExecutorTests {
         Activity activity = new Activity();
         activity.setId(9);
         activity.setActivityName("健康讲座");
-        activity.setActivityDate(LocalDate.now().plusDays(1));
+        activity.setActivityDate(BusinessTime.today().plusDays(1));
         activity.setStartTime(LocalTime.of(9, 0));
         activity.setState(1);
         activity.setLimitNum(20);

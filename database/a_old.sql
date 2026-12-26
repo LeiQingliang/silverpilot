@@ -589,14 +589,14 @@ CREATE TABLE `report`  (
 -- ----------------------------
 -- Records of report
 -- ----------------------------
-INSERT INTO `report` VALUES (1, 8, 1, '2027-11-17 12:55:27', 177, 61, '130/85', '5.9', '5.83', '170', '167', '40.4', '44.5', '3.52', '1.36', '1.62', '2.93', '32.1', '31', '17.4', '5.8', '4.92', '阴性', '阴性', '弱阳性', '6.5', '1.015', '301.6', '75.4', '2.84', '3.1', '2.5', '156.7');
-INSERT INTO `report` VALUES (2, 10, 1, '2027-05-20 12:57:25', 163, 52, '118/76', '4.3', '4.15', '210', '125', '50', '50', '5.2', '1.05', '1.8', '2.9', '20', '22', '12.1', '5.3', '阴性', '阴性', '阴性', '阴性', '6.0', '1.020', '280.5', '68.2', '5.84', '2.8', '1.9', '89.3');
-INSERT INTO `report` VALUES (3, 8, 1, '2027-05-20 10:13:44', 177, 61.5, '110/90', '3.5', '5.0', '125', '145', '40.5', '50.5', '4.5', '1.28', '1.11', '0.05', '18', '25', '10.5', '5.1', '阴性', '阴性', '阴性', '阴性', '5.5', '1.010', '320.0', '80.1', '6.50', '3.5', '3.0', '200.0');
-INSERT INTO `report` VALUES (4, 9, 5, '2027-05-31 11:02:57', 172, 60, '135/88', '5.0', '4.80', '195', '140', '33', '55', '4.8', '1.52', '1.45', '2.98', '25', '28', '15.2', '5.9', '阴性', '阴性', '阴性', '阴性', '6.2', '1.018', '295.0', '72.3', '5.20', '4.0', '2.2', '120.5');
-INSERT INTO `report` VALUES (5, 11, 5, '2027-06-01 09:33:14', 161, 50, '125/82', '4.0', '4.20', '180', '118', '44', '48', '5.5', '1.21', '1.60', '3.10', '22', '24', '11.8', '5.5', '阴性', '阴性', '阴性', '阴性', '5.8', '1.016', '265.0', '65.8', '4.90', '3.8', '2.0', '95.0');
-INSERT INTO `report` VALUES (6, 17, 1, '2027-09-19 18:42:48', 180, 73, '140/90', '4', '4.5', '125', '130', '30', '50', '3.1', '0.56', '0.78', '2.0', '18', '20', '10.0', '5.2', '阴', '阴', '阴', '阳', '5', '1.010', '210', '62', '1.75', '7.0', '5.0', '15');
-INSERT INTO `report` VALUES (7, 12, 6, '2027-10-10 10:00:00', 175, 70, '142/95', '6.1', '5.10', '160', '155', '35', '58', '6.2', '2.10', '1.20', '3.80', '35', '40', '20.5', '6.8', '阴性', '阴性', '阴性', '弱阳性', '6.8', '1.025', '450.0', '90.5', '8.20', '5.5', '4.5', '300.0');
-INSERT INTO `report` VALUES (8, 9, 5, '2027-01-15 14:30:00', 172, 59, '128/84', '5.2', '4.90', '205', '142', '38', '52', '4.9', '1.48', '1.50', '2.85', '24', '26', '14.0', '5.7', '阴性', '阴性', '阴性', '阴性', '6.1', '1.019', '290.0', '70.1', '5.10', '3.9', '2.1', '115.0');
+INSERT INTO `report` VALUES (1, 8, 1, '2023-11-17 12:55:27', 177, 61, '130/85', '5.9', '5.83', '170', '167', '40.4', '44.5', '3.52', '1.36', '1.62', '2.93', '32.1', '31', '17.4', '5.8', '4.92', '阴性', '阴性', '弱阳性', '6.5', '1.015', '301.6', '75.4', '2.84', '3.1', '2.5', '156.7');
+INSERT INTO `report` VALUES (2, 10, 1, '2024-05-20 12:57:25', 163, 52, '118/76', '4.3', '4.15', '210', '125', '50', '50', '5.2', '1.05', '1.8', '2.9', '20', '22', '12.1', '5.3', '阴性', '阴性', '阴性', '阴性', '6.0', '1.020', '280.5', '68.2', '5.84', '2.8', '1.9', '89.3');
+INSERT INTO `report` VALUES (3, 8, 1, '2024-05-20 10:13:44', 177, 61.5, '110/90', '3.5', '5.0', '125', '145', '40.5', '50.5', '4.5', '1.28', '1.11', '0.05', '18', '25', '10.5', '5.1', '阴性', '阴性', '阴性', '阴性', '5.5', '1.010', '320.0', '80.1', '6.50', '3.5', '3.0', '200.0');
+INSERT INTO `report` VALUES (4, 9, 5, '2024-05-31 11:02:57', 172, 60, '135/88', '5.0', '4.80', '195', '140', '33', '55', '4.8', '1.52', '1.45', '2.98', '25', '28', '15.2', '5.9', '阴性', '阴性', '阴性', '阴性', '6.2', '1.018', '295.0', '72.3', '5.20', '4.0', '2.2', '120.5');
+INSERT INTO `report` VALUES (5, 11, 5, '2024-06-01 09:33:14', 161, 50, '125/82', '4.0', '4.20', '180', '118', '44', '48', '5.5', '1.21', '1.60', '3.10', '22', '24', '11.8', '5.5', '阴性', '阴性', '阴性', '阴性', '5.8', '1.016', '265.0', '65.8', '4.90', '3.8', '2.0', '95.0');
+INSERT INTO `report` VALUES (6, 17, 1, '2024-09-19 18:42:48', 180, 73, '140/90', '4', '4.5', '125', '130', '30', '50', '3.1', '0.56', '0.78', '2.0', '18', '20', '10.0', '5.2', '阴', '阴', '阴', '阳', '5', '1.010', '210', '62', '1.75', '7.0', '5.0', '15');
+INSERT INTO `report` VALUES (7, 12, 6, '2024-10-10 10:00:00', 175, 70, '142/95', '6.1', '5.10', '160', '155', '35', '58', '6.2', '2.10', '1.20', '3.80', '35', '40', '20.5', '6.8', '阴性', '阴性', '阴性', '弱阳性', '6.8', '1.025', '450.0', '90.5', '8.20', '5.5', '4.5', '300.0');
+INSERT INTO `report` VALUES (8, 9, 5, '2025-01-15 14:30:00', 172, 59, '128/84', '5.2', '4.90', '205', '142', '38', '52', '4.9', '1.48', '1.50', '2.85', '24', '26', '14.0', '5.7', '阴性', '阴性', '阴性', '阴性', '6.1', '1.019', '290.0', '70.1', '5.10', '3.9', '2.1', '115.0');
 
 -- ----------------------------
 -- Table structure for role
@@ -818,24 +818,27 @@ CREATE TABLE `user`  (
 -- ----------------------------
 -- Records of user
 -- ----------------------------
-INSERT INTO `user` VALUES (1, 1, 'admin', '$2b$12$ApzcgmwQ3tjoGeDRNP4i.O6PwAIJ2EJXrGfTdCz2f436ZalOgUTi6', '系统管理员', '男', '2027-01-01', 41, 'SYNTHETIC-ID-0012', '11111111111', '社区办公室', '管理中心', 9999);
-INSERT INTO `user` VALUES (2, 2, 'ouwen', '$2b$12$wdBNkcm180oyiXs/Yvmzcupmaq6lM6/oVedzUCG.2eGfVdweRlgOC', '欧文', '男', '2027-03-03', 33, 'SYNTHETIC-ID-0016', '12111111111', '员工宿舍A栋', '社区服务部', 150);
-INSERT INTO `user` VALUES (3, 2, 'pangke', '$2b$12$gDoVv8JsaWhxtf650jiyueTffFiGHyQnB5.bP9mymKKn5S9y1W1gG', '庞克', '男', '2027-02-02', 36, 'SYNTHETIC-ID-0014', '12222222222', '员工宿舍B栋', '社区服务部', 120);
-INSERT INTO `user` VALUES (4, 4, 'cookie', '$2b$12$pz9J4U4ZdNYUWLbrRvjpYu1PxjftwLwACeZBKuzcwYVveIb9qC5ye', '王饼干', '女', '2027-03-03', 74, 'SYNTHETIC-ID-0003', '12333333333', '夕阳红小区5栋301', NULL, 45);
-INSERT INTO `user` VALUES (5, 3, 'liuxing', '$2b$12$Jlf5seud82kb9bBYo.sFZewfrDPuQV/F9Ba8mkG0rFP0CxX8FI0hi', '刘星', '女', '2027-07-12', 41, 'SYNTHETIC-ID-0011', '10000000001', '社区医院宿舍', '全科', 200);
-INSERT INTO `user` VALUES (6, 3, 'lisisi', '$2b$12$KMkPr4atzKjFqzbB7zS73ONZIxgyhvrQk5T/wTLcfH/Eyp1ZHZUqa', '李思思', '女', '2027-06-30', 36, 'SYNTHETIC-ID-0013', '10000000002', '社区医院宿舍', '心理科', 180);
-INSERT INTO `user` VALUES (7, 3, 'xiangdong', '$2b$12$1gNdcKMDI.JdvTpxDs5CQeBR38SW3xhzoxv6NpQia36uHOXjEikfi', '向东', '男', '2027-11-17', 47, 'SYNTHETIC-ID-0009', '10000000003', '社区医院宿舍', '中医科', 220);
-INSERT INTO `user` VALUES (8, 4, 'kangkai', '$2b$12$uAzo35jc8y0ERe1rTEyR/uJDLg7myl7F5AJQkbpZ3rN/rzzE5tbo.', '康凯', '男', '2027-10-10', 74, 'SYNTHETIC-ID-0002', '10000000008', '丰汇园1栋1层102', NULL, 26);
-INSERT INTO `user` VALUES (9, 4, 'zhaoxiao', '$2b$12$nDK3P7CfuAwPQ7yLPShXpO.HRNDw9Eg3mtWkNxgkncjVFMLR05jT2', '赵晓', '女', '2027-03-09', 63, 'SYNTHETIC-ID-0007', '10000000009', '丰汇园2栋2层202', NULL, 38);
-INSERT INTO `user` VALUES (10, 4, 'zhangshan', '$2b$12$2/D8v6RAcGh6rgFzRJaJx.qyxnGupFVW7x532HOBMeu0R6gxd.jdi', '章杉', '女', '2027-12-27', 67, 'SYNTHETIC-ID-0005', '10000000010', '丰汇园3栋3层303', NULL, 16);
-INSERT INTO `user` VALUES (11, 4, 'tina1', '$2b$12$MIDl7hI8LTt6fJ2CDlhqJ.HltS1xYnCNevAgTOqMKpZW1kBtXpUvi', '缇娜', '女', '2027-11-12', 60, 'SYNTHETIC-ID-0008', '10000000011', '丰汇园4栋4层404', NULL, 26);
-INSERT INTO `user` VALUES (12, 4, 'timou', '$2b$12$eUjxSJ4Lc15fT8Y0GgbY0.YtZkr6LXwrizr87m9Ki9GMC5k1X9.N.', '提明', '男', '2027-05-20', 65, 'SYNTHETIC-ID-0006', '10000000012', '丰汇园5栋5层505', NULL, 17);
-INSERT INTO `user` VALUES (13, 4, 'laozhang', '$2b$12$CS3qI6OD.bKet5lsa4X.j.B1hIJbYMWX0VSuCkC2LqoJ8qbFPnxwS', '张卫国', '男', '2027-08-15', 70, 'SYNTHETIC-ID-0004', '10000000004', '千禧小区1栋101', NULL, 5);
-INSERT INTO `user` VALUES (14, 4, 'test1', '$2b$12$dZclZnq6uMM9BrJLaESuIOeAE2oNoMTodekoAe.RG978hLA9M.Idq', '测试1', '女', '2027-10-01', 76, 'SYNTHETIC-ID-0001', '10000000014', '测试地址1', NULL, 0);
-INSERT INTO `user` VALUES (15, 3, 'yihutest1', '$2b$12$Gg24MMFCJHFt3Rxn747df.xzJys67O2vk7E5/5kJJIUSwjuaFFAIK', '医护测试1', '男', '2027-12-12', 45, 'SYNTHETIC-ID-0010', '10000000013', '社区医院', '检验科', 50);
-INSERT INTO `user` VALUES (16, 2, 'test2', '$2b$12$5IhJ8jZgIYQBEUkNQ/.wVOKLmUcRjTlgH2XwTuxGKPHW2n08/Ifae', '社区测试员', '女', '2027-05-05', 31, 'SYNTHETIC-ID-0017', '10000000005', '员工宿舍C栋', '综合部', 80);
-INSERT INTO `user` VALUES (17, 4, 'linge', '$2b$12$noqva/TN11PphoBRg9HuC.RFcRNtwe3bnFh.CNQgi9YKQtWVMbFoy', '林格', '男', '2027-09-23', 25, 'SYNTHETIC-ID-0018', '10000000015', '千禧小区3栋502', NULL, 20);
-INSERT INTO `user` VALUES (18, 2, 'yange', '$2b$12$cyfw72x9WExEj5.0jOI5UOA0YXE9JS6fKVietbIE1gwGDqr8pZqdW', '杨戈', '男', '2027-11-11', 33, 'SYNTHETIC-ID-0015', '10000000016', '员工宿舍A栋', '社区服务部', 100);
+INSERT INTO `user` VALUES (1, 1, 'admin', '$2b$12$ApzcgmwQ3tjoGeDRNP4i.O6PwAIJ2EJXrGfTdCz2f436ZalOgUTi6', '系统管理员', '男', '1985-01-01', 41, 'SYNTHETIC-ID-0012', '11111111111', '社区办公室', '管理中心', 9999);
+INSERT INTO `user` VALUES (2, 2, 'ouwen', '$2b$12$wdBNkcm180oyiXs/Yvmzcupmaq6lM6/oVedzUCG.2eGfVdweRlgOC', '欧文', '男', '1993-03-03', 33, 'SYNTHETIC-ID-0016', '12111111111', '员工宿舍A栋', '社区服务部', 150);
+INSERT INTO `user` VALUES (3, 2, 'pangke', '$2b$12$gDoVv8JsaWhxtf650jiyueTffFiGHyQnB5.bP9mymKKn5S9y1W1gG', '庞克', '男', '1990-02-02', 36, 'SYNTHETIC-ID-0014', '12222222222', '员工宿舍B栋', '社区服务部', 120);
+INSERT INTO `user` VALUES (4, 4, 'cookie', '$2b$12$pz9J4U4ZdNYUWLbrRvjpYu1PxjftwLwACeZBKuzcwYVveIb9qC5ye', '王饼干', '女', '1952-03-03', 74, 'SYNTHETIC-ID-0003', '12333333333', '夕阳红小区5栋301', NULL, 45);
+INSERT INTO `user` VALUES (5, 3, 'liuxing', '$2b$12$Jlf5seud82kb9bBYo.sFZewfrDPuQV/F9Ba8mkG0rFP0CxX8FI0hi', '刘星', '女', '1984-07-12', 41, 'SYNTHETIC-ID-0011', '10000000001', '社区医院宿舍', '全科', 200);
+INSERT INTO `user` VALUES (6, 3, 'lisisi', '$2b$12$KMkPr4atzKjFqzbB7zS73ONZIxgyhvrQk5T/wTLcfH/Eyp1ZHZUqa', '李思思', '女', '1989-06-30', 36, 'SYNTHETIC-ID-0013', '10000000002', '社区医院宿舍', '心理科', 180);
+INSERT INTO `user` VALUES (7, 3, 'xiangdong', '$2b$12$1gNdcKMDI.JdvTpxDs5CQeBR38SW3xhzoxv6NpQia36uHOXjEikfi', '向东', '男', '1978-11-17', 47, 'SYNTHETIC-ID-0009', '10000000003', '社区医院宿舍', '中医科', 220);
+INSERT INTO `user` VALUES (8, 4, 'kangkai', '$2b$12$uAzo35jc8y0ERe1rTEyR/uJDLg7myl7F5AJQkbpZ3rN/rzzE5tbo.', '康凯', '男', '1951-10-10', 74, 'SYNTHETIC-ID-0002', '10000000008', '丰汇园1栋1层102', NULL, 26);
+INSERT INTO `user` VALUES (9, 4, 'zhaoxiao', '$2b$12$nDK3P7CfuAwPQ7yLPShXpO.HRNDw9Eg3mtWkNxgkncjVFMLR05jT2', '赵晓', '女', '1963-03-09', 63, 'SYNTHETIC-ID-0007', '10000000009', '丰汇园2栋2层202', NULL, 38);
+INSERT INTO `user` VALUES (10, 4, 'zhangshan', '$2b$12$2/D8v6RAcGh6rgFzRJaJx.qyxnGupFVW7x532HOBMeu0R6gxd.jdi', '章杉', '女', '1958-12-27', 67, 'SYNTHETIC-ID-0005', '10000000010', '丰汇园3栋3层303', NULL, 16);
+INSERT INTO `user` VALUES (11, 4, 'tina1', '$2b$12$MIDl7hI8LTt6fJ2CDlhqJ.HltS1xYnCNevAgTOqMKpZW1kBtXpUvi', '缇娜', '女', '1965-11-12', 60, 'SYNTHETIC-ID-0008', '10000000011', '丰汇园4栋4层404', NULL, 26);
+INSERT INTO `user` VALUES (12, 4, 'timou', '$2b$12$eUjxSJ4Lc15fT8Y0GgbY0.YtZkr6LXwrizr87m9Ki9GMC5k1X9.N.', '提明', '男', '1960-05-20', 65, 'SYNTHETIC-ID-0006', '10000000012', '丰汇园5栋5层505', NULL, 17);
+INSERT INTO `user` VALUES (13, 4, 'laozhang', '$2b$12$CS3qI6OD.bKet5lsa4X.j.B1hIJbYMWX0VSuCkC2LqoJ8qbFPnxwS', '张卫国', '男', '1955-08-15', 70, 'SYNTHETIC-ID-0004', '10000000004', '千禧小区1栋101', NULL, 5);
+INSERT INTO `user` VALUES (14, 4, 'test1', '$2b$12$dZclZnq6uMM9BrJLaESuIOeAE2oNoMTodekoAe.RG978hLA9M.Idq', '测试1', '女', '1949-10-01', 76, 'SYNTHETIC-ID-0001', '10000000014', '测试地址1', NULL, 0);
+INSERT INTO `user` VALUES (15, 3, 'yihutest1', '$2b$12$Gg24MMFCJHFt3Rxn747df.xzJys67O2vk7E5/5kJJIUSwjuaFFAIK', '医护测试1', '男', '1980-12-12', 45, 'SYNTHETIC-ID-0010', '10000000013', '社区医院', '检验科', 50);
+INSERT INTO `user` VALUES (16, 2, 'test2', '$2b$12$5IhJ8jZgIYQBEUkNQ/.wVOKLmUcRjTlgH2XwTuxGKPHW2n08/Ifae', '社区测试员', '女', '1995-05-05', 31, 'SYNTHETIC-ID-0017', '10000000005', '员工宿舍C栋', '综合部', 80);
+INSERT INTO `user` VALUES (17, 4, 'linge', '$2b$12$noqva/TN11PphoBRg9HuC.RFcRNtwe3bnFh.CNQgi9YKQtWVMbFoy', '林格', '男', '2000-09-23', 25, 'SYNTHETIC-ID-0018', '10000000015', '千禧小区3栋502', NULL, 20);
+INSERT INTO `user` VALUES (18, 2, 'yange', '$2b$12$cyfw72x9WExEj5.0jOI5UOA0YXE9JS6fKVietbIE1gwGDqr8pZqdW', '杨戈', '男', '1992-11-11', 33, 'SYNTHETIC-ID-0015', '10000000016', '员工宿舍A栋', '社区服务部', 100);
+
+-- Use the birthday on the import date, not the age of the original snapshot.
+UPDATE `user` SET `age` = TIMESTAMPDIFF(YEAR, `birthday`, CURRENT_DATE) WHERE `birthday` IS NOT NULL;
 
 -- ----------------------------
 -- Table structure for user_activity

@@ -1,5 +1,6 @@
 package com.cecsmsserve.service;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.mapper.ActivityMapper;
 import com.cecsmsserve.mapper.UserActivityMapper;
@@ -8,7 +9,6 @@ import com.cecsmsserve.service.impl.ActivityServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -65,7 +65,7 @@ class ActivityServiceImplTests {
         Activity activity = new Activity();
         activity.setId(7);
         activity.setState(2);
-        activity.setActivityDate(LocalDate.now().minusDays(1));
+        activity.setActivityDate(BusinessTime.today().minusDays(1));
         activity.setStartTime(LocalTime.of(9, 0));
         activity.setEndTime(LocalTime.of(10, 0));
         activity.setActivityPoint(5);

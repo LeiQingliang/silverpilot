@@ -1,5 +1,6 @@
 package com.cecsmsserve.service;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.entity.Recipe;
@@ -17,8 +18,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Date;
@@ -31,7 +30,6 @@ import java.util.Set;
 public class ToolExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(ToolExecutor.class);
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter MEAL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final Set<String> MUTATING_TOOLS = Set.of(
             "join_activity", "book_service", "cancel_service_order", "book_recipe", "cancel_recipe_order");
@@ -345,8 +343,9 @@ public class ToolExecutor {
         UserActivity registration = new UserActivity();
         registration.setuId(userId);
         registration.setaId(activityId);
-        registration.setEnterDate(LocalDate.now());
-        registration.setEnterTime(LocalTime.now().withNano(0));
+        var timestamp = BusinessTime.now();
+        registration.setEnterDate(timestamp.toLocalDate());
+        registration.setEnterTime(timestamp.toLocalTime());
         registration.setState("报名成功");
         CommonResult<?> response = userActivityService.insert(registration);
         if (response.getCode() != 200) {
@@ -508,7 +507,7 @@ public class ToolExecutor {
         RecipeOrder order = new RecipeOrder();
         order.setUserId(userId);
         order.setRecipeId(recipeId);
-        order.setOrderTime(Date.from(orderTime.atZone(BUSINESS_ZONE).toInstant()));
+        order.setOrderTime(Date.from(orderTime.atZone(BusinessTime.ZONE).toInstant()));
         order.setPeopleCount(peopleCount);
         order.setRemark(remark);
         CommonResult<RecipeOrder> response = recipeOrderService.placeOrder(order);
@@ -553,15 +552,13 @@ public class ToolExecutor {
 
     private Activity requireJoinableActivity(Integer activityId, Integer userId) {
         Activity activity = activityService.getById(activityId);
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
+        LocalDateTime now = BusinessTime.now();
         if (activity == null) {
             throw new IllegalArgumentException("活动不存在");
         }
         if (!Integer.valueOf(1).equals(activity.getState()) || activity.getActivityDate() == null
-                || activity.getActivityDate().isBefore(today)
-                || (activity.getActivityDate().equals(today)
-                    && (activity.getStartTime() == null || !activity.getStartTime().isAfter(now)))) {
+                || activity.getStartTime() == null
+                || !LocalDateTime.of(activity.getActivityDate(), activity.getStartTime()).isAfter(now)) {
             throw new IllegalArgumentException("活动已截止报名");
         }
         int signNum = valueOrZero(activity.getSignNum());
@@ -600,7 +597,7 @@ public class ToolExecutor {
     private LocalDate parseServiceDate(String value) {
         try {
             LocalDate date = LocalDate.parse(value);
-            if (date.isBefore(LocalDate.now())) {
+            if (date.isBefore(BusinessTime.today())) {
                 throw new IllegalArgumentException("预约日期不能早于今天");
             }
             return date;
@@ -612,7 +609,7 @@ public class ToolExecutor {
     private LocalDateTime parseMealTime(String value) {
         try {
             LocalDateTime time = LocalDateTime.parse(value, MEAL_TIME_FORMAT);
-            if (!time.atZone(BUSINESS_ZONE).toInstant().isAfter(java.time.Instant.now())) {
+            if (!time.atZone(BusinessTime.ZONE).toInstant().isAfter(java.time.Instant.now())) {
                 throw new IllegalArgumentException("预订时间必须晚于当前时间");
             }
             return time;
@@ -681,7 +678,7 @@ public class ToolExecutor {
     }
 
     private String formatDate(Date date) {
-        return date == null ? "未设置" : MEAL_TIME_FORMAT.format(date.toInstant().atZone(BUSINESS_ZONE));
+        return date == null ? "未设置" : MEAL_TIME_FORMAT.format(date.toInstant().atZone(BusinessTime.ZONE));
     }
 
     private String serviceOrderStatus(Integer status) {

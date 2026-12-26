@@ -1,5 +1,6 @@
 import { defineStore } from "pinia"
 import $axios from '../utils/axios'
+import { profileChanges } from '../utils/profile.js'
 import { ElMessage, ElNotification } from 'element-plus'
 
 export const useUserStore = defineStore('user', {
@@ -7,6 +8,8 @@ export const useUserStore = defineStore('user', {
         return {
             roleId: -1,
             searchName: '',
+            original: {},
+            saving: false,
             formData: {},          // 用于新增/编辑的表单数据
             userData: [],
             currentPage: 1,
@@ -70,6 +73,7 @@ export const useUserStore = defineStore('user', {
         // 准备新增（清空表单，关闭编辑模式）
         pre4Add() {
             this.isEdit = false
+            this.original = {}
             this.formData = {}   // 清空旧数据
             this.dialogVisible = true
         },
@@ -77,16 +81,27 @@ export const useUserStore = defineStore('user', {
         // 准备编辑（填充表单，打开编辑模式）
         pre4Edit(row) {
             this.isEdit = true
-            this.formData = { ...row }   // 深拷贝待编辑数据
+            this.original = { ...row }
+            this.formData = { ...row }
             this.dialogVisible = true
         },
 
         // 通用提交方法（根据 isEdit 决定新增或更新）
-        async submitUser() {
-            if (this.isEdit) {
-                await this.updateUser()
-            } else {
-                await this.addAllUser()
+        async submitUser(roleId) {
+            if (this.saving || this.formData.readOnlyDemo) return
+            this.saving = true
+            this.roleId = roleId
+            try {
+                if (this.isEdit) {
+                    await this.updateUser()
+                } else {
+                    this.formData.roleId = roleId
+                    await this.addAllUser()
+                }
+            } catch {
+                // Transport errors are shown by the HTTP client. Keep the draft for retry.
+            } finally {
+                this.saving = false
             }
         },
 
@@ -120,7 +135,7 @@ export const useUserStore = defineStore('user', {
             } else {
                 ElNotification({
                     title: '失败',
-                    message: '未知原因，添加失败！',
+                    message: res.msg || '添加失败，请检查输入。',
                     type: 'error',
                 })
             }
@@ -128,8 +143,12 @@ export const useUserStore = defineStore('user', {
 
         // 更新用户（新增方法）
         async updateUser() {
-            const path = '/user/update'
-            const { data: res } = await $axios.post(path, this.formData)
+            const payload = profileChanges(this.original, this.formData, true)
+            if (Object.keys(payload).length === 1) {
+                this.dialogVisible = false
+                return
+            }
+            const { data: res } = await $axios.post('/user/update', payload)
             if (res.code === 200) {
                 this.dialogVisible = false
                 ElNotification({

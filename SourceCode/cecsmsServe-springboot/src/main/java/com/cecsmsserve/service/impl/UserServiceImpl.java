@@ -1,5 +1,6 @@
 package com.cecsmsserve.service.impl;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cecsmsserve.entity.User;
 import com.cecsmsserve.mapper.UserMapper;
@@ -80,7 +81,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             String birthdayString = user.getIdNum().substring(6, 14);
             LocalDate birthday = LocalDate.parse(birthdayString, DateTimeFormatter.BASIC_ISO_DATE);
             user.setBirthday(birthday);
-            user.setAge(Period.between(birthday, LocalDate.now()).getYears());
+            user.setAge(Period.between(birthday, BusinessTime.today()).getYears());
             int i = userMapper.insert(user);
             if (i <= 0) {
                 result.setNotInserted(); //101
@@ -176,11 +177,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 user.setIdNum(user.getIdNum().trim());
                 LocalDate birthday = birthdayFromIdNumber(user.getIdNum());
                 user.setBirthday(birthday);
-                user.setAge(Period.between(birthday, LocalDate.now()).getYears());
+                user.setAge(Period.between(birthday, BusinessTime.today()).getYears());
             } else {
                 user.setIdNum(null);
                 if (user.getBirthday() != null) {
-                    user.setAge(Period.between(user.getBirthday(), LocalDate.now()).getYears());
+                    user.setAge(Period.between(user.getBirthday(), BusinessTime.today()).getYears());
                 }
             }
             if (user.getPoint() == null) {
@@ -255,8 +256,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         } else {
             user.setPassword(encodePassword(user.getPassword()));
         }
-        if (user.getBirthday() != null && !user.getBirthday().isAfter(LocalDate.now())) {
-            user.setAge(Period.between(user.getBirthday(), LocalDate.now()).getYears());
+        if (user.getBirthday() != null && !user.getBirthday().isAfter(BusinessTime.today())) {
+            user.setAge(Period.between(user.getBirthday(), BusinessTime.today()).getYears());
         }
         int i = userMapper.updateById(user);
         CommonResult<LocalDate> result = new CommonResult<>(user.getBirthday());
@@ -428,7 +429,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 && !user.getSex().matches("男|女|0|1|2")) {
             return "性别信息无效";
         }
-        if (user.getBirthday() != null && user.getBirthday().isAfter(LocalDate.now())) {
+        if (user.getBirthday() != null && user.getBirthday().isAfter(BusinessTime.today())) {
             return "出生日期不能晚于今天";
         }
         if (user.getAddress() != null && user.getAddress().length() > 255) {
@@ -446,7 +447,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         }
         try {
             LocalDate birthday = LocalDate.parse(idNumber.substring(6, 14), DateTimeFormatter.BASIC_ISO_DATE);
-            if (birthday.isAfter(LocalDate.now())) {
+            if (birthday.isAfter(BusinessTime.today())) {
                 throw new IllegalArgumentException("出生日期不能晚于今天");
             }
             return birthday;

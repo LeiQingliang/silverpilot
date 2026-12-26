@@ -1,5 +1,6 @@
 package com.cecsmsserve.controller;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.ServiceOrder;
 import com.cecsmsserve.entity.ServiceType;
 import com.cecsmsserve.service.IServiceOrderService;
@@ -15,8 +16,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
 
 @RestController
 @RequestMapping("/serviceOrder")
@@ -116,8 +115,9 @@ public class ServiceOrderController {
         order.setReserveDate(requestBody.getReserveDate());
         order.setServiceAddress(requestBody.getServiceAddress().trim());
         order.setOrderDetail(trimToNull(requestBody.getOrderDetail()));
-        order.setOrderDate(LocalDate.now());
-        order.setOrderTime(LocalTime.now().withNano(0));
+        var timestamp = BusinessTime.now();
+        order.setOrderDate(timestamp.toLocalDate());
+        order.setOrderTime(timestamp.toLocalTime());
         return service.insert(order);
     }
 
@@ -154,8 +154,9 @@ public class ServiceOrderController {
             return service.cancelByUser(existing.getId(), userId);
         } else if (existing.getOrderState() == 2 && targetState == 3) {
             update.setOrderState(3);
-            update.setFinishDate(LocalDate.now());
-            update.setFinishTime(LocalTime.now().withNano(0));
+            var timestamp = BusinessTime.now();
+            update.setFinishDate(timestamp.toLocalDate());
+            update.setFinishTime(timestamp.toLocalTime());
         } else if (existing.getOrderState() == 3 && targetState == 4) {
             Double rate = requestBody.getRate();
             if (rate == null || rate < 1 || rate > 5) {
@@ -195,8 +196,9 @@ public class ServiceOrderController {
         ServiceOrder update = new ServiceOrder();
         update.setId(existing.getId());
         update.setOrderState(2);
-        update.setAcceptDate(LocalDate.now());
-        update.setAcceptTime(LocalTime.now().withNano(0));
+        var timestamp = BusinessTime.now();
+        update.setAcceptDate(timestamp.toLocalDate());
+        update.setAcceptTime(timestamp.toLocalTime());
         update.setName(workerName);
         update.setTelephone(workerPhone);
         if (healthOrder) {
@@ -218,7 +220,7 @@ public class ServiceOrderController {
                 || !parent.getId().equals(child.getLeaderId())) {
             return "服务类别不存在或已停用";
         }
-        if (order.getReserveDate() == null || order.getReserveDate().isBefore(LocalDate.now())) {
+        if (order.getReserveDate() == null || order.getReserveDate().isBefore(BusinessTime.today())) {
             return "预约日期不能早于今天";
         }
         String address = trimToNull(order.getServiceAddress());
