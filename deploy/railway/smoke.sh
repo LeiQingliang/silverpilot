@@ -108,6 +108,10 @@ if [[ "${SILVERPILOT_REHEARSE_UPGRADE:-0}" == 1 ]]; then
     git archive "$previous" database/a_old.sql redis/docker-entrypoint.sh \
         deploy/railway/{compose.smoke.yaml,mysql.Dockerfile,mysql.Dockerfile.dockerignore,mysql-entrypoint.sh,mysql-init-accounts.sh,redis.Dockerfile,redis.Dockerfile.dockerignore,redis-entrypoint.sh} \
         | tar -xf - -C "$previous_dir"
+    # The test-wide 077 mask protects secrets, but the *public* historical
+    # seed is copied as root and read by mysql. Reproduce checkout permissions
+    # for this single fixture, never the environment or credential probes.
+    chmod 0644 "$previous_dir/database/a_old.sql"
     old_dc() {
         docker compose --project-name "$smoke_project" --env-file "$smoke_env" \
             -f "$previous_dir/deploy/railway/compose.smoke.yaml" "$@"
@@ -149,7 +153,8 @@ SQL
     dc exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --raw get silverpilot:ci:old-volume' | grep -qx alive
     echo 'PASS: old MySQL account rows and Redis AOF probe preserved across engine upgrades.'
 fi
-mysql_version=$(printf 'SELECT VERSION();\n' | sql)
+# VERSION() preserves the three-part handshake, omitting security updates.
+mysql_version=$(printf 'SELECT VERSION_WITH_UPDATE();\n' | sql)
 redis_version=$(dc exec -T redis redis-server --version)
 nginx_version=$(dc exec -T frontend nginx -v 2>&1)
 java_version=$(dc exec -T backend java -version 2>&1)

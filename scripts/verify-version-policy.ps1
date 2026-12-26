@@ -465,7 +465,10 @@ if ($Mode -eq 'Local' -and -not $SkipLocalHostChecks) {
     $previousMysqlPassword = $env:MYSQL_PWD
     try {
         $env:MYSQL_PWD = $databasePassword
-        $serverVersionOutput = @(& $mysqlPath --protocol=TCP --host=127.0.0.1 --port=3306 "--user=$databaseUsername" --batch --skip-column-names '--execute=SELECT VERSION()' 2>$null)
+        # VERSION() omits the fourth (security update) field. Older LTS
+        # installations still support the ordinary runtime line check.
+        $versionQuery = if ($RuntimeOnly) { 'SELECT VERSION()' } else { 'SELECT VERSION_WITH_UPDATE()' }
+        $serverVersionOutput = @(& $mysqlPath --protocol=TCP --host=127.0.0.1 --port=3306 "--user=$databaseUsername" --batch --skip-column-names "--execute=$versionQuery" 2>$null)
         if ($LASTEXITCODE -ne 0 -or $serverVersionOutput.Count -eq 0) {
             throw "Host MySQL authentication/query failed for '$databaseUsername@$databaseName'. Verify CECSMS_LOCAL_DB_* without changing data."
         }

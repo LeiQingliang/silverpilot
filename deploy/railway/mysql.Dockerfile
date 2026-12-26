@@ -15,7 +15,7 @@ COPY deploy/railway/mysql-init-accounts.sh /docker-entrypoint-initdb.d/10-silver
 COPY deploy/railway/mysql-entrypoint.sh /usr/local/bin/silverpilot-mysql-entrypoint.sh
 # The official MySQL entrypoint sources non-executable .sh files, which makes
 # its docker_process_sql helper available without exposing database credentials.
-RUN chmod 0644 /docker-entrypoint-initdb.d/10-silverpilot.sh \
+RUN chmod 0644 /opt/silverpilot/a_old.sql /docker-entrypoint-initdb.d/10-silverpilot.sh \
     && chmod 0755 /usr/local/bin/silverpilot-mysql-entrypoint.sh
 
 FROM scratch
