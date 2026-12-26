@@ -129,18 +129,31 @@ public class ToolExecutor {
         };
     }
 
+    /** Explicit catalog-only API for MCP. Never impersonate a resident or accept a caller's user ID. */
+    public String readCatalog(String toolName, Map<String, Object> arguments) {
+        if (toolName == null || arguments == null || !ARGUMENTS.containsKey(toolName)
+                || !ARGUMENTS.get(toolName).containsAll(arguments.keySet())) {
+            throw new IllegalArgumentException("目录查询参数无效");
+        }
+        return switch (toolName) {
+            case "list_available_activities" -> listAvailableActivities();
+            case "list_services" -> listServices();
+            case "list_recipes" -> listRecipes(optionalString(arguments, "keyword", 50));
+            default -> throw new IllegalArgumentException("仅支持公开目录查询");
+        };
+    }
+
     public ToolResult execute(ToolPlan plan, Integer userId) {
         try {
             if (plan == null) throw new IllegalArgumentException("工具计划无效");
             validateAuthorization(plan.name(), plan.arguments(), userId);
             String content = switch (plan.name()) {
-                case "list_available_activities" -> listAvailableActivities();
-                case "list_services" -> listServices();
+                case "list_available_activities", "list_services", "list_recipes" ->
+                        readCatalog(plan.name(), plan.arguments());
                 case "my_service_orders" -> myServiceOrders(userId);
                 case "my_health_reports" -> myHealthReports(userId);
                 case "get_health_report_detail" -> getHealthReportDetail(
                         userId, requiredInteger(plan.arguments(), "reportId"));
-                case "list_recipes" -> listRecipes(optionalString(plan.arguments(), "keyword", 50));
                 case "my_recipe_orders" -> myRecipeOrders(userId);
                 case "search_knowledge_base" -> knowledgeBaseService.searchText(
                         requiredString(plan.arguments(), "query", 200), 3);

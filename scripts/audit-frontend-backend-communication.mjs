@@ -441,6 +441,18 @@ const run = async () => {
     assert.ok(data.result.tools.every((tool) => tool.annotations?.readOnlyHint === true && tool.annotations?.destructiveHint !== true))
   })
 
+  for (const name of ['cecsms_list_services', 'cecsms_list_recipes', 'cecsms_list_activities']) {
+    await runCheck('MCP catalog query ' + name, async () => {
+      const { data } = await request('/api/mcp', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${mcpApiKey}`, Accept: 'application/json' },
+        body: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name, arguments: {} } }
+      })
+      assert.equal(data.result?.isError, false)
+      assert.ok(data.result.content?.[0]?.text?.length > 0)
+    })
+  }
+
   const assetPaths = new Set()
   for (const payload of observedPayloads) collectAssetPaths(payload, assetPaths)
   if (assetPaths.size > 0) {

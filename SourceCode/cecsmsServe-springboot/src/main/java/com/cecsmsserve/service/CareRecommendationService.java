@@ -66,6 +66,14 @@ public class CareRecommendationService {
         TokenUsage usage = TokenUsage.ZERO;
         String promptVersion = promptTemplateService.metadata(PromptTemplateService.CARE_RECOMMENDATION).version();
         try {
+            var safetyReply = safetyService.immediateReply(normalizedNeeds);
+            if (safetyReply != null) {
+                record(runId, userId, null, startedNanos, startedAt, promptVersion, usage,
+                        AgentRunService.COMPLETED, null);
+                return new CarePlan(runId, "unresolved", "unresolved", promptVersion, 0,
+                        safetyReply.message(), safetyReply.emergency() ? "emergency" : "medium", List.of(),
+                        "本地安全提示，未调用外部模型", "此提示不能替代专业医疗评估。", LocalDateTime.now());
+            }
             List<ServiceType> services = activeLeafServices();
             if (services.isEmpty()) throw new IllegalStateException("当前没有可推荐的在用养老服务");
             provider = providerService.resolve(requestedProvider, false);

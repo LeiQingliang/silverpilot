@@ -80,6 +80,50 @@ class AgentActionServiceTests {
     }
 
     @Test
+    void serviceAndMealBookingsAreOnlyProposalsUntilConfirmedAndCancellationScrubsArguments() {
+        var types = mock(IServiceTypeService.class);
+        var recipes = mock(IRecipeService.class);
+        var serviceOrders = mock(IServiceOrderService.class);
+        var recipeOrders = mock(IRecipeOrderService.class);
+        var parent = new com.cecsmsserve.entity.ServiceType();
+        parent.setId(7);
+        parent.setState(1);
+        var child = new com.cecsmsserve.entity.ServiceType();
+        child.setId(11);
+        child.setLeaderId(7);
+        child.setState(1);
+        child.setServiceName("助洁");
+        var recipe = new com.cecsmsserve.entity.Recipe();
+        recipe.setId(3);
+        recipe.setName("测试餐");
+        recipe.setStatus(1);
+        when(types.getById(7)).thenReturn(parent);
+        when(types.getById(11)).thenReturn(child);
+        when(recipes.getById(3)).thenReturn(recipe);
+        var validator = new ToolExecutor(mock(IActivityService.class), mock(IUserActivityService.class), types,
+                serviceOrders, mock(IReportService.class), recipes, recipeOrders);
+        var day = java.time.LocalDate.now().plusDays(1).toString();
+        var service = validator.prepare("book_service", Map.of(
+                "typeSId", 11, "reserveDate", day, "serviceAddress", "虚构测试地点"), 17);
+        var meal = validator.prepare("book_recipe", Map.of(
+                "recipeId", 3, "orderTime", day + " 12:00:00", "peopleCount", 2, "remark", "测试"), 17);
+        for (var plan : List.of(service, meal)) {
+            assertTrue(plan.requiresConfirmation());
+            var pending = transactionalService.createPending(17, plan);
+            assertEquals("PENDING", pending.status());
+            assertEquals(plan.name(), pending.toolName());
+            var cancelled = transactionalService.cancel(17, pending.confirmationToken());
+            assertTrue(cancelled.success());
+            assertEquals(AgentActionService.CANCELLED, cancelled.action().status());
+            assertNull(mapper.selectById(pending.id()).getArgumentsJson());
+            assertFalse(transactionalService.confirm(17, pending.confirmationToken()).success());
+        }
+        org.mockito.Mockito.verifyNoInteractions(serviceOrders, recipeOrders);
+        org.mockito.Mockito.verify(concurrentExecutor, org.mockito.Mockito.never())
+                .execute(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void confirmedActionExecutesOnlyOnceAndClearsArguments() {
         ToolExecutor executor = mock(ToolExecutor.class);
         AgentActionService service = new AgentActionService(

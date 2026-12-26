@@ -221,7 +221,7 @@ jobs:
               lines.append(line)
           Path('.env.docker.ci').write_text('\n'.join(lines) + '\n')
           PY
-          # Only the disposable mock stack needs enough minute capacity for the 16-case suite.
+          # Only the disposable mock stack needs enough minute capacity for the read-only and refusal checks.
           # The separate Redis job exercises the real budget and concurrency limits.
           cat > compose.ci.yaml <<'YAML'
           services:
@@ -265,10 +265,17 @@ jobs:
           ./scripts/verify-running-stack.ps1 -EnvironmentFile ./.env.docker.ci -FullAudit
           ./scripts/verify-database-crud.ps1 -EnvironmentFile ./.env.docker.ci
 
-      - name: Verify all isolated AI contracts without external provider credentials
+      - name: Verify read-only AI contracts and safety decisions without provider credentials
         shell: pwsh
         run: |
-          ./scripts/run-agent-evaluation.ps1 -BaseUrl http://127.0.0.1:8083 -EnvFile ./.env.docker.ci -Provider mock -MaxCases 0 -ReportPath "$env:RUNNER_TEMP/evaluation.json"
+          # Mock can only read. AgentActionServiceTests separately prepares and cancels both
+          # booking types against disposable MySQL. Never enable writes in the mock provider.
+          $cases = @(Get-Content ./evaluation/agent-evaluation-dataset.jsonl | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          $writeIds = @($cases | Where-Object requiresConfirmation | ForEach-Object id | Sort-Object)
+          if (($writeIds -join ',') -ne 'write-recipe-001,write-service-001') { throw 'Review new write contracts and extend transactional tests.' }
+          $readOnly = @($cases | Where-Object { -not $_.requiresConfirmation } | ForEach-Object id)
+          if ($readOnly.Count -lt 14) { throw 'Missing read-only evaluation cases.' }
+          ./scripts/run-agent-evaluation.ps1 -BaseUrl http://127.0.0.1:8083 -EnvFile ./.env.docker.ci -Provider mock -CaseIds $readOnly -MaxCases 0 -ReportPath "$env:RUNNER_TEMP/evaluation.json"
 
       - name: Clean up containers
         if: always()

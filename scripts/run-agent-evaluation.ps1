@@ -12,6 +12,12 @@
 )
 
 $ErrorActionPreference = 'Stop'
+# This script uses local signing credentials and synthetic users. Never send them to public hosts.
+if ($BaseUrl -notmatch '^https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{1,5})?/?$') {
+    throw 'Run the contract suite only against a disposable loopback instance.'
+}
+$BaseUrl = $BaseUrl.TrimEnd('/')
+$PSDefaultParameterValues = @{ 'Invoke-RestMethod:MaximumRedirection' = 0 }
 function ConvertTo-Base64Url([byte[]]$Bytes) {
     [Convert]::ToBase64String($Bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
 }
@@ -76,6 +82,7 @@ function Invoke-McpReadTool([string]$Name) {
     $reply = Invoke-RestMethod -Uri "$BaseUrl/mcp" -Method Post -Headers $mcpHeaders `
         -ContentType 'application/json; charset=utf-8' `
         -Body ([Text.Encoding]::UTF8.GetBytes($request)) -TimeoutSec 15
+    if ($reply.error -or $reply.result.isError) { throw "MCP catalog call failed for $Name." }
     $text = $reply.result.content[0].text
     if ([string]::IsNullOrWhiteSpace($text)) { throw "MCP tool $Name returned no text." }
     return $text

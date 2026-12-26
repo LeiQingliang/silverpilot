@@ -21,6 +21,25 @@ import static org.mockito.Mockito.when;
 class CareRecommendationServiceTests {
 
     @Test
+    void urgentCareNeverCallsProviderOrRecommendsShopping() {
+        var providers = mock(AiProviderService.class);
+        var services = mock(IServiceTypeService.class);
+        var knowledge = mock(KnowledgeBaseService.class);
+        var runs = mock(AgentRunService.class);
+        var prompts = new PromptTemplateService(new DefaultResourceLoader(),
+                "classpath:prompts/silverpilot-agent-v3.md", "classpath:prompts/care-recommendation-v1.md");
+        var service = new CareRecommendationService(services, knowledge, prompts, providers, new AiSafetyService(),
+                runs, JsonMapper.builder().build());
+        var plan = service.create(17, "家人突然失去意识，该选哪个护理项目", "auto");
+        assertEquals("emergency", plan.urgency());
+        assertTrue(plan.recommendations().isEmpty());
+        assertTrue(plan.summary().contains("120"));
+        assertEquals(0, plan.totalTokens());
+        org.mockito.Mockito.verifyNoInteractions(services, providers, knowledge);
+        verify(runs).record(any());
+    }
+
+    @Test
     void validatesStructuredOutputAgainstRealServiceIds() {
         IServiceTypeService serviceTypes = mock(IServiceTypeService.class);
         ServiceType service = new ServiceType();

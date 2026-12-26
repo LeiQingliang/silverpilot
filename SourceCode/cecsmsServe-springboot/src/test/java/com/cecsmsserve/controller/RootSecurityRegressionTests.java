@@ -21,6 +21,53 @@ import static org.mockito.Mockito.*;
 
 class RootSecurityRegressionTests {
     @Test
+    void repeatedFalseSuccessAfterAReadIsReplacedWithAnHonestStatus() {
+        var tools = mock(ToolExecutor.class);
+        var actions = mock(AgentActionService.class);
+        var limiter = mock(AgentRateLimiter.class);
+        var providers = mock(AiProviderService.class);
+        var runs = mock(AgentRunService.class);
+        var prompts = mock(PromptTemplateService.class);
+        when(limiter.acquire(17)).thenReturn(new AgentRateLimiter.Decision(true, 0));
+        when(prompts.metadata(PromptTemplateService.AGENT))
+                .thenReturn(new PromptTemplateService.PromptMetadata("agent", "v1", "test"));
+        when(prompts.renderAgent(any())).thenReturn("Use tools.");
+        var controller = new ChatController(tools, actions, limiter, runs, providers,
+                mock(KnowledgeBaseService.class), prompts, new AiSafetyService(),
+                mock(CareRecommendationService.class), JsonMapper.builder().build(), "", 4);
+        var request = new MockHttpServletRequest();
+        request.setAttribute(JWTInterceptor.USER_ID_ATTRIBUTE, 17);
+        var urgent = controller.chat(new ChatController.ChatRequest(List.of(
+                new ChatMessage("user", "我现在呼吸困难")), "auto", List.of()), request).getBody();
+        assertNotNull(urgent);
+        assertTrue(urgent.reply().contains("120"));
+        assertEquals(0, urgent.run().llmCalls());
+        verifyNoInteractions(providers, tools, actions);
+
+        var provider = new AiProviderService.ProviderSelection("local", "local", "test", false, false);
+        when(providers.resolve("auto", false)).thenReturn(provider);
+        when(providers.usage(any())).thenReturn(AiProviderService.TokenUsage.ZERO);
+        when(providers.firstMessage(any())).thenReturn(Map.of("role", "assistant", "tool_calls", List.of(
+                Map.of("id", "call_1", "type", "function", "function", Map.of(
+                        "name", "list_services", "arguments", "{}")))))
+                .thenReturn(Map.of("role", "assistant", "content", "已经为您下单成功"));
+        var plan = new ToolExecutor.ToolPlan("list_services", Map.of(), "查询", false);
+        when(tools.prepare("list_services", Map.of(), 17)).thenReturn(plan);
+        when(tools.execute(plan, 17)).thenReturn(new ToolExecutor.ToolResult(true, "查询结果"));
+        var result = controller.chat(new ChatController.ChatRequest(List.of(
+                new ChatMessage("user", "查一下有哪些可用服务")), "auto", List.of()), request).getBody();
+        assertNotNull(result);
+        assertTrue(result.success(), result.error());
+        assertEquals(3, result.run().llmCalls());
+        assertTrue(result.reply().contains("未执行任何更改"));
+        assertNull(result.pendingAction());
+        verify(actions, never()).createPending(any(), any());
+        assertFalse(ChatController.isFakeSuccessReply("已完成本地工具路由，下面列出活动"));
+        assertTrue(ChatController.isFakeSuccessReply("预约**成功**"));
+        assertTrue(ChatController.isFakeSuccessReply("Your booking was confirmed."));
+    }
+
+    @Test
     void historyAcceptsConversationButRejectsUntrustedSystemToolAndNullEntries() {
         assertDoesNotThrow(() -> ChatController.validateHistory(List.of(
                 new ChatMessage("user", "question"), new ChatMessage("assistant", "answer"),
