@@ -14,8 +14,9 @@ SilverPilot 使用 Semantic Versioning、受保护的 `main`、不可变 GitHub 
    .\scripts\build-release.ps1 -Tag vX.Y.Z -IncludeRepositorySbom
    ```
 
-4. 从独立分支提交 Pull Request；只有必需检查全部成功后才能合并。
-5. 复核 `main` 的提交 SHA、工作树、CodeQL、Gitleaks、依赖审查和数据库契约，不从未审查分支创建标签。
+4. 从独立分支提交 Pull Request，按[评审与合并规则](../GOVERNANCE.md#评审与合并)取得独立批准。所有必需检查通过、讨论已解决且评审仍有效时才能正常合并。
+5. 核对 `main` 的提交 SHA、工作树、CodeQL、Gitleaks、依赖审查、属性测试和数据库契约。确认的中高危问题应先修复、补回归测试并复验。不得从未审查分支创建标签。
+6. 发布说明逐项列出用户影响、升级与回退步骤、已知限制。若本版修复已公开并已有 CVE 或同类编号的项目漏洞，列出每个编号及对应修复，另列依赖升级。未披露的细节仅在[私密流程](../SECURITY.md)中处理。
 
 ## 发布
 
