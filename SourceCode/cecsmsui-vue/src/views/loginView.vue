@@ -74,25 +74,26 @@
               />
             </el-form-item>
             <div class="captcha-wrapper">
-              <button class="captcha-button" type="button" aria-label="刷新验证码" @click="resetImg">
+              <button class="captcha-button" type="button" :disabled="submitting" aria-label="刷新验证码" @click="resetImg">
                 <span class="captcha-visual" :aria-busy="captchaLoading">
                   <el-image
-                    v-show="!captchaError"
-                    :src="imgUrl"
+                    v-if="captchaUrl && !captchaError"
+                    :key="captchaId"
+                    :src="captchaUrl"
                     class="captcha-img"
                     alt="验证码图片"
-                    @load="handleCaptchaLoad"
-                    @error="handleCaptchaError"
+                    @load="onCaptchaLoad"
+                    @error="onCaptchaError"
                   />
                   <span v-if="captchaLoading && !captchaError" class="captcha-status">加载中…</span>
-                  <span v-if="captchaError" class="captcha-status error">加载失败，点击重试</span>
+                  <span v-if="captchaError" class="captcha-status error" role="status">{{ captchaError }}</span>
                 </span>
-                <span class="captcha-tip">看不清？刷新验证码</span>
+                <span class="captcha-tip">{{ captchaError ? '点击重试' : '看不清？刷新验证码' }}</span>
               </button>
             </div>
             <el-form-item>
               <div class="action-buttons">
-                <el-button type="primary" native-type="submit" :loading="submitting" :icon="Promotion" class="login-btn">
+                <el-button type="primary" native-type="submit" :loading="submitting" :disabled="!captchaReady" :icon="Promotion" class="login-btn">
                   登录
                 </el-button>
                 <el-button link type="primary" @click="register" class="register-link">
@@ -110,6 +111,7 @@
 
 <script setup>
 import { loginNameRules, loginPasswordRules } from '@/utils/accountRules.js'
+import { useCaptcha } from '@/composables/useCaptcha.js'
 import FrontHeaderMenu from '@/components/front/home/FrontHeaderMenu.vue'
 import SmartImage from '@/components/common/SmartImage.vue'
 import loginIllustration from '@/assets/img/login5.webp'
@@ -119,28 +121,13 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import $axios, { apiUrl } from '../utils/axios'
 
-const createCaptchaKey = () => globalThis.crypto?.randomUUID?.()
-  || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-
-let key = createCaptchaKey()
-const imgUrl = ref(apiUrl('/user/getVerificationCode/' + key))
-const captchaLoading = ref(true)
-const captchaError = ref(false)
+const {
+  captchaId, captchaUrl, captchaLoading, captchaError, captchaReady, renewCaptcha, onCaptchaLoad, onCaptchaError
+} = useCaptcha(apiUrl)
 
 const resetImg = () => {
-  key = createCaptchaKey()
   ruleForm.value.code = ''
-  captchaLoading.value = true
-  captchaError.value = false
-  imgUrl.value = apiUrl('/user/getVerificationCode/' + key)
-}
-const handleCaptchaLoad = () => {
-  captchaLoading.value = false
-  captchaError.value = false
-}
-const handleCaptchaError = () => {
-  captchaLoading.value = false
-  captchaError.value = true
+  renewCaptcha()
 }
 
 const router = useRouter()
@@ -156,11 +143,12 @@ const rules = reactive({
 })
 
 const submitForm = async (formEl) => {
-  if (!formEl || submitting.value) return
+  if (!formEl || submitting.value || !captchaReady.value) return
+  const challenge = captchaId.value
   const valid = await formEl.validate().catch(() => false)
-  if (!valid) return
+  if (!valid || submitting.value || !captchaReady.value || challenge !== captchaId.value) return
   submitting.value = true
-  const path = '/user/login/' + key
+  const path = '/user/login/' + challenge
 
   try {
     const { data: res } = await $axios.post(path, ruleForm.value, {
@@ -417,7 +405,7 @@ const register = () => {
         transition: all 0.3s;
         letter-spacing: 1px;
 
-        &:hover {
+        &:not(:disabled):hover {
           background: var(--sp-gradient-action);
           transform: translateY(-1px);
           box-shadow: var(--sp-shadow-sm);
@@ -518,6 +506,7 @@ const register = () => {
 .card .login-form .custom-input :deep(.el-input__wrapper) { min-height: 50px; padding: 3px 15px; background: #f5f5f7; border-color: #d2d2d7; }
 .card .login-form .captcha-button { min-height: 58px; background: #f5f5f7; border-color: #d2d2d7; border-radius: var(--sp-radius-sm); }
 .card .login-form .action-buttons .login-btn { min-height: 48px; font-weight: 650; background: var(--sp-gradient-action); box-shadow: 0 8px 20px rgb(0 102 204 / 18%); }
+.card .login-form .action-buttons .login-btn:disabled { background: var(--sp-surface-muted); color: var(--sp-text-secondary); box-shadow: none; }
 
 @media (max-width: 820px) {
   .login-container { padding-inline: 12px; }
