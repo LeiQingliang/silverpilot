@@ -214,6 +214,7 @@ public class ChatController {
                             || !toolExecutor.isMutating(String.valueOf(((Map<?, ?>) tool.get("function")).get("name"))))
                     .toList();
             Set<String> seenToolCallIds = new java.util.HashSet<>();
+            Set<String> retrievedSources = new java.util.LinkedHashSet<>();
             boolean toolExecuted = false;
             boolean correctionIssued = false;
 
@@ -234,7 +235,7 @@ public class ChatController {
                 if (!modelToolCalls.isEmpty()) {
                     validateToolBatch(modelToolCalls, toolCalls, seenToolCallIds);
                     toolExecuted = true;
-                    ToolDispatch dispatch = executeToolCalls(modelToolCalls, messages, userId, trace);
+                    ToolDispatch dispatch = executeToolCalls(modelToolCalls, messages, userId, trace, retrievedSources);
                     toolCalls += dispatch.toolCalls();
                     successfulTools += dispatch.successfulTools();
                     failedTools += dispatch.failedTools();
@@ -266,6 +267,7 @@ public class ChatController {
                     }
                     reply = "本次对话未执行任何更改。如需办理业务，请核对待确认操作并亲自确认。";
                 }
+                reply = groundCitations(reply, retrievedSources);
                 trace.add(step("RESPONSE", "结果已生成", "completed",
                         toolExecuted ? "已基于真实工具结果回答" : "无需业务工具"));
                 RunSummary summary = recordRun(runId, userId, provider, modality,
@@ -497,7 +499,7 @@ public class ChatController {
 
     private ToolDispatch executeToolCalls(
             List<?> toolCalls, List<Map<String, Object>> messages, Integer userId,
-            List<TraceStep> trace) {
+            List<TraceStep> trace, Set<String> retrievedSources) {
         int calls = 0;
         int successes = 0;
         int failures = 0;
@@ -539,6 +541,9 @@ public class ChatController {
             }
 
             ToolExecutor.ToolResult result = toolExecutor.execute(plan, userId);
+            if (result.success() && "search_knowledge_base".equals(plan.name())) {
+                retrievedSources.addAll(result.knowledgeSourceIds());
+            }
             actionService.recordImmediate(userId, plan, result);
             messages.add(toolMessage(toolCallId, result.content()));
             if (result.success()) successes++; else failures++;
@@ -612,6 +617,26 @@ public class ChatController {
     static boolean isFakeSuccessReply(String reply) {
         return UNCONFIRMED_WRITE.matcher(reply.replaceAll("[\\s\\p{Z}*]+", "")).find()
                 || UNCONFIRMED_WRITE.matcher(reply).find();
+    }
+
+    private static final java.util.regex.Pattern CITATION = java.util.regex.Pattern.compile(
+            "\\[KB:([^\\]\\r\\n]*)\\]", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    static String groundCitations(String reply, Set<String> retrieved) {
+        Set<String> retained = new java.util.HashSet<>();
+        String cleaned = CITATION.matcher(reply).replaceAll(match -> {
+            String source = match.group(1).trim();
+            if (!retrieved.contains(source)) return "";
+            retained.add(source);
+            return java.util.regex.Matcher.quoteReplacement("[KB:" + source + "]");
+        }).strip();
+        if (cleaned.isEmpty()) cleaned = "本次没有可核验的答复，请补充问题或联系工作人员。";
+        if (retained.isEmpty() && !retrieved.isEmpty()) {
+            String sources = retrieved.stream().limit(3).map(id -> "[KB:" + id + "]")
+                    .collect(java.util.stream.Collectors.joining(" "));
+            return cleaned + "\n\n本次检索资料：" + sources;
+        }
+        return cleaned;
     }
 
     private String cleanReply(String reply) {

@@ -64,13 +64,24 @@ public class KnowledgeBaseService {
     }
 
     public String searchText(String query, int requestedLimit) {
+        return search(query, requestedLimit).content();
+    }
+
+    /** The server tracks file IDs separately. Never trust a citation copied from a prompt or excerpt. */
+    public record SearchResult(String content, List<String> sourceIds) {
+        public SearchResult {
+            sourceIds = List.copyOf(sourceIds);
+        }
+    }
+
+    public SearchResult search(String query, int requestedLimit) {
         if (query == null || query.isBlank()) {
             throw new IllegalArgumentException("知识库检索词不能为空");
         }
         int limit = Math.max(1, Math.min(requestedLimit, 5));
         List<Document> documents = loadDocuments();
         if (documents.isEmpty()) {
-            return "知识库尚未加载。请检查 CECSMS_KNOWLEDGE_BASE_PATH 或 ima-ready 知识包。";
+            return new SearchResult("知识库尚未加载。请检查 CECSMS_KNOWLEDGE_BASE_PATH 或 ima-ready 知识包。", List.of());
         }
 
         List<String> terms = searchTerms(query);
@@ -82,7 +93,7 @@ public class KnowledgeBaseService {
                 .limit(limit)
                 .toList();
         if (matches.isEmpty()) {
-            return "知识库中没有找到与“" + query.trim() + "”直接相关的已审核内容。请明确问题或转人工核验。";
+            return new SearchResult("知识库中没有找到直接相关的已审核内容。请明确问题或转人工核验。", List.of());
         }
 
         StringBuilder result = new StringBuilder("已从受控知识库检索到：\n");
@@ -93,7 +104,8 @@ public class KnowledgeBaseService {
                     .append(excerpt(document.body(), terms)).append('\n');
         }
         result.append("回答时请保留 [KB:...] 来源标识；健康内容只作科普，不替代诊断。 ");
-        return result.toString().trim();
+        return new SearchResult(result.toString().trim(),
+                matches.stream().map(hit -> hit.document().sourceId()).toList());
     }
 
     private List<Document> loadDocuments() {
@@ -163,6 +175,7 @@ public class KnowledgeBaseService {
                 return null;
             }
             String sourceId = path.getFileName().toString().replaceFirst("(?i)\\.md$", "");
+            if (!sourceId.matches("[\\p{L}\\p{N}._-]{1,120}")) return null;
             return new Document(sourceId, title, stripFrontmatter(raw), reviewedAt, nextReviewAt);
         } catch (IOException ex) {
             log.warn("Unable to read knowledge document {}: {}", path, ex.getMessage());

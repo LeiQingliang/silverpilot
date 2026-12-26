@@ -21,6 +21,18 @@ import static org.mockito.Mockito.*;
 
 class RootSecurityRegressionTests {
     @Test
+    void citationsOnlyUseTheDocumentsActuallyRetrievedDuringTheCurrentRun() {
+        var source = "02-Agent能力与安全策略";
+        var actual = Set.of(source);
+        String cited = "请在确认后再办理。[KB:" + source + "]";
+        assertEquals(cited, ChatController.groundCitations(cited + "[KB:fake]", actual));
+        assertEquals("请核对。\n\n本次检索资料：[KB:" + source + "]",
+                ChatController.groundCitations("请核对。[KB:...]", actual));
+        assertEquals("没有来源", ChatController.groundCitations("没有来源[kb:fake]", Set.of()));
+        assertFalse(ChatController.groundCitations("[KB:invented]", Set.of()).isBlank());
+    }
+
+    @Test
     void repeatedFalseSuccessAfterAReadIsReplacedWithAnHonestStatus() {
         var tools = mock(ToolExecutor.class);
         var actions = mock(AgentActionService.class);

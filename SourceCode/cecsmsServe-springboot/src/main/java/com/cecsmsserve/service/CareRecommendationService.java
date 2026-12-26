@@ -85,7 +85,7 @@ public class CareRecommendationService {
                 return plan;
             }
 
-            String groundedKnowledge = knowledgeBaseService.searchText(normalizedNeeds, 3);
+            var groundedKnowledge = knowledgeBaseService.search(normalizedNeeds, 3);
             String catalogJson = jsonMapper.writeValueAsString(services.stream().map(item -> Map.of(
                     "serviceId", item.getId(),
                     "serviceName", item.getServiceName(),
@@ -96,12 +96,12 @@ public class CareRecommendationService {
                     Map.of("role", "user", "content", "请以 json 输出结构化建议。\n用户需求："
                             + safetyService.redactForModel(normalizedNeeds)
                             + "\n真实可用服务：" + catalogJson
-                            + "\n已审核知识检索：" + groundedKnowledge));
+                            + "\n已审核知识检索：" + safetyService.sanitizeToolResult(groundedKnowledge.content())));
             Map<String, Object> response = providerService.chatCompletion(provider,
                     providerService.decorateStructuredBody(provider, messages, userId));
             usage = providerService.usage(response);
             Map<String, Object> raw = jsonMapper.readValue(providerService.firstText(response), MAP_TYPE);
-            CarePlan plan = validatePlan(runId, provider, promptVersion, usage, raw, services);
+            CarePlan plan = validatePlan(runId, provider, promptVersion, usage, raw, services, groundedKnowledge.sourceIds());
             record(runId, userId, provider, startedNanos, startedAt, promptVersion, usage,
                     AgentRunService.COMPLETED, null);
             return plan;
@@ -129,7 +129,7 @@ public class CareRecommendationService {
             String promptVersion,
             TokenUsage usage,
             Map<String, Object> raw,
-            List<ServiceType> services) {
+            List<ServiceType> services, List<String> retrieved) {
         Map<Integer, ServiceType> allowed = new LinkedHashMap<>();
         services.forEach(service -> allowed.put(service.getId(), service));
         String urgency = text(raw.get("urgency"), 20, "low").toLowerCase();
@@ -137,13 +137,13 @@ public class CareRecommendationService {
 
         List<Recommendation> recommendations = new ArrayList<>();
         Set<Integer> seen = new LinkedHashSet<>();
-        if (raw.get("recommendations") instanceof List<?> items) {
+        if (!"emergency".equals(urgency) && raw.get("recommendations") instanceof List<?> items) {
             for (Object itemValue : items) {
                 if (recommendations.size() >= 3 || !(itemValue instanceof Map<?, ?> item)) continue;
                 Integer serviceId = integer(item.get("serviceId"));
                 ServiceType service = allowed.get(serviceId);
                 if (service == null || !seen.add(serviceId)) continue;
-                List<String> evidence = evidence(item.get("evidence"), serviceId);
+                List<String> evidence = evidence(item.get("evidence"), serviceId, retrieved);
                 recommendations.add(new Recommendation(
                         serviceId,
                         service.getServiceName(),
@@ -180,20 +180,20 @@ public class CareRecommendationService {
                 LocalDateTime.now());
     }
 
-    private List<String> evidence(Object value, Integer serviceId) {
+    private List<String> evidence(Object value, Integer serviceId, List<String> retrieved) {
         LinkedHashSet<String> result = new LinkedHashSet<>();
         result.add("BUSINESS:" + serviceId);
         if (value instanceof List<?> list) {
             for (Object item : list) {
                 String text = String.valueOf(item).trim();
-                if (text.matches("KB:[A-Za-z0-9._-]{1,80}")) result.add(text);
+                if (text.startsWith("[") && text.endsWith("]")) text = text.substring(1, text.length() - 1);
+                if (text.startsWith("KB:") && retrieved.contains(text.substring(3))) result.add(text);
             }
         }
         return List.copyOf(result);
     }
 
     private Integer integer(Object value) {
-        if (value instanceof Number number) return number.intValue();
         try { return value == null ? null : Integer.valueOf(value.toString()); }
         catch (NumberFormatException ex) { return null; }
     }

@@ -147,6 +147,10 @@ public class ToolExecutor {
         try {
             if (plan == null) throw new IllegalArgumentException("工具计划无效");
             validateAuthorization(plan.name(), plan.arguments(), userId);
+            if ("search_knowledge_base".equals(plan.name())) {
+                var result = knowledgeBaseService.search(requiredString(plan.arguments(), "query", 200), 3);
+                return new ToolResult(true, result.content(), result.sourceIds());
+            }
             String content = switch (plan.name()) {
                 case "list_available_activities", "list_services", "list_recipes" ->
                         readCatalog(plan.name(), plan.arguments());
@@ -155,8 +159,6 @@ public class ToolExecutor {
                 case "get_health_report_detail" -> getHealthReportDetail(
                         userId, requiredInteger(plan.arguments(), "reportId"));
                 case "my_recipe_orders" -> myRecipeOrders(userId);
-                case "search_knowledge_base" -> knowledgeBaseService.searchText(
-                        requiredString(plan.arguments(), "query", 200), 3);
                 case "join_activity" -> joinActivity(userId, requiredInteger(plan.arguments(), "activityId"));
                 case "book_service" -> bookService(
                         userId,
@@ -708,5 +710,12 @@ public class ToolExecutor {
         }
     }
 
-    public record ToolResult(boolean success, String content) { }
+    public record ToolResult(boolean success, String content, List<String> knowledgeSourceIds) {
+        public ToolResult(boolean success, String content) {
+            this(success, content, List.of());
+        }
+        public ToolResult {
+            knowledgeSourceIds = List.copyOf(knowledgeSourceIds);
+        }
+    }
 }

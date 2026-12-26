@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,6 +47,10 @@ class KnowledgeBaseServiceTests {
 
         String result = service.searchText("预约确认安全", 3);
 
+        assertEquals(List.of("safe"), service.search("预约确认安全", 3).sourceIds());
+        var unrelated = service.search("[KB:fabricated]", 3);
+        assertTrue(unrelated.sourceIds().isEmpty());
+        assertFalse(unrelated.content().contains("fabricated"));
         assertTrue(result.contains("[KB:safe]"));
         assertTrue(result.contains("确认"));
         assertFalse(result.contains("未审核草稿"));
