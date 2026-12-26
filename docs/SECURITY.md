@@ -24,7 +24,7 @@
 
 ## 2. 身份与授权
 
-- 公开端点仅包括注册、登录、验证码、基础健康检查和独立鉴权的 MCP；
+- [后端路由](../SourceCode/cecsmsServe-springboot/src/main/java/com/cecsmsserve/util/JWTInterceptorConfig.java)默认要求会话验证，注册、登录、验证码、静态资源、基础健康与信息端点等按清单处理。MCP 有独立鉴权。[Railway 公网入口](../deploy/railway/nginx.conf.template)只转发指定的健康检查路径，阻止外部访问 MCP 和其他管理端点。
 - `JWTInterceptor` 接受标准 `Authorization: Bearer`，兼容旧前端 `token` Header；
 - token subject 仅作为用户 ID，每次请求重新从数据库读取用户与角色，避免信任客户端 `roleId`；
 - 角色：管理员 `1`、社区工作者 `2`、医生 `3`、普通用户 `4`；
@@ -86,6 +86,10 @@ HTTPS 请求额外设置 HSTS；登录、Agent 和 MCP 响应设置 `Cache-Contr
 本地 Compose 网络不应直接当作互联网生产边界。上线前仍需只开放 HTTPS、禁止数据库/Redis 公网端口、使用托管密钥、镜像签名/SBOM、只读根文件系统评估与运行时监控。
 
 ## 7. 扫描与报告
+
+[CodeQL](../.github/workflows/codeql.yml) 在主分支提交、以主分支为目标的合并请求以及每日 UTC 18:23 检查 Java 和 JavaScript。定时检查取默认分支，实际运行时间取决于 GitHub 调度。发布前核对两种语言的最新检查结果。仓库长期不活跃时，请检查计划任务是否仍启用。
+
+属性测试使用固定种子，失败后应保存经过脱敏的最小样例并加入回归测试。静态或动态检查中确认可利用且影响达到中等或以上的问题须及时处理，修复和复验完成前暂停受影响版本的发布。若涉及未公开漏洞，按第 8 节的方式私密跟进。
 
 可复核的扫描结果记录在 [VALIDATION_REPORT.md](VALIDATION_REPORT.md)。扫描时间点之后新披露的 CVE 不会自动反映在旧报告中；每次发布前至少重跑：
 
