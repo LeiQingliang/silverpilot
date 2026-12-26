@@ -38,7 +38,7 @@ function New-ProbeToken([string]$Secret, [int]$UserId) {
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     $headerJson = [ordered]@{ alg = 'HS256'; typ = 'JWT' } | ConvertTo-Json -Compress
     $payloadJson = [ordered]@{
-        iss = 'cecsms-serve'
+        iss = 'cecsms-serve'; sessionVersion = 0
         sub = [string]$UserId
         aud = [string]$UserId
         iat = $now
@@ -188,7 +188,7 @@ Wait-ForCheck 'Authenticated database identity query succeeded.' {
 }
 Wait-ForCheck 'Agent runtime status and knowledge wiring are readable.' {
     $status = Invoke-RestMethod -Uri "$baseUrl/api/chat/status" -Headers $headers -TimeoutSec 5
-    if ([string]::IsNullOrWhiteSpace([string]$status.defaultProvider) -or $null -eq $status.providers -or $null -eq $status.knowledge) {
+    if ([string]::IsNullOrWhiteSpace([string]$status.defaultProvider) -or $null -eq $status.providers -or -not $status.knowledge.ready -or $status.knowledge.approvedDocuments -le 0) {
         throw 'Agent status response is incomplete.'
     }
 }

@@ -21,6 +21,25 @@ import static org.mockito.Mockito.when;
 class CareRecommendationServiceTests {
 
     @Test
+    void urgentCareNeverCallsProviderOrRecommendsShopping() {
+        var providers = mock(AiProviderService.class);
+        var services = mock(IServiceTypeService.class);
+        var knowledge = mock(KnowledgeBaseService.class);
+        var runs = mock(AgentRunService.class);
+        var prompts = new PromptTemplateService(new DefaultResourceLoader(),
+                "classpath:prompts/silverpilot-agent-v3.md", "classpath:prompts/care-recommendation-v1.md");
+        var service = new CareRecommendationService(services, knowledge, prompts, providers, new AiSafetyService(),
+                runs, JsonMapper.builder().build());
+        var plan = service.create(17, "家人突然失去意识，该选哪个护理项目", "auto");
+        assertEquals("emergency", plan.urgency());
+        assertTrue(plan.recommendations().isEmpty());
+        assertTrue(plan.summary().contains("120"));
+        assertEquals(0, plan.totalTokens());
+        org.mockito.Mockito.verifyNoInteractions(services, providers, knowledge);
+        verify(runs).record(any());
+    }
+
+    @Test
     void validatesStructuredOutputAgainstRealServiceIds() {
         IServiceTypeService serviceTypes = mock(IServiceTypeService.class);
         ServiceType service = new ServiceType();
@@ -32,7 +51,8 @@ class CareRecommendationServiceTests {
                 .thenReturn(List.of(service));
 
         KnowledgeBaseService knowledge = mock(KnowledgeBaseService.class);
-        when(knowledge.searchText(anyString(), anyInt())).thenReturn("已从受控知识库检索到：\n- [KB:safe] 助浴安全");
+        when(knowledge.search(anyString(), anyInt())).thenReturn(new KnowledgeBaseService.SearchResult(
+                "已从受控知识库检索到：\n- [KB:安全] 助浴安全", List.of("安全")));
         AiProviderService providers = mock(AiProviderService.class);
         AiProviderService.ProviderSelection selection = new AiProviderService.ProviderSelection(
                 "deepseek", "DeepSeek", "model", false, false);
@@ -42,7 +62,8 @@ class CareRecommendationServiceTests {
         when(providers.chatCompletion(any(), any())).thenReturn(response);
         when(providers.firstText(response)).thenReturn("""
                 {"summary":"行动不便，需要洗浴支持","urgency":"medium","recommendations":[
-                  {"serviceId":9,"serviceName":"任意模型名称","reason":"行动不便","nextStep":"核对禁忌","evidence":["KB:safe"]},
+                  {"serviceId":9.7,"serviceName":"错误","reason":"错误","nextStep":"错误","evidence":[]},
+                  {"serviceId":9,"serviceName":"任意模型名称","reason":"行动不便","nextStep":"核对禁忌","evidence":["[KB:安全]","KB:fake","BUSINESS:999"]},
                   {"serviceId":999,"serviceName":"虚构服务","reason":"错误","nextStep":"错误","evidence":[]}
                 ],"safetyNotice":"先由工作人员评估","disclaimer":"不替代医疗诊断"}
                 """);
@@ -64,7 +85,7 @@ class CareRecommendationServiceTests {
         assertEquals(9, plan.recommendations().getFirst().serviceId());
         assertEquals("上门助浴", plan.recommendations().getFirst().serviceName());
         assertEquals(50, plan.totalTokens());
-        assertTrue(plan.recommendations().getFirst().evidence().contains("BUSINESS:9"));
+        assertEquals(List.of("BUSINESS:9", "KB:安全"), plan.recommendations().getFirst().evidence());
         verify(runs).record(any(AgentRunService.RunRecord.class));
     }
 }

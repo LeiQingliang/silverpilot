@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.1.4</version>
         <relativePath/>
     </parent>
 
@@ -26,17 +26,10 @@
         <mybatis-plus.version>3.5.17</mybatis-plus.version>
         <java-jwt.version>4.6.0</java-jwt.version>
         <easyexcel.version>4.0.3</easyexcel.version>
-        <volcengine-ark.version>2.0.24</volcengine-ark.version>
-        <mysql.version>26.7.0</mysql.version>
-        <jackson-2-bom.version>2.21.5</jackson-2-bom.version>
-        <log4j2.version>2.25.5</log4j2.version>
-        <netty.version>4.2.17.Final</netty.version>
-        <!-- Boot 4.1.1 still manages 11.0.24; 11.0.25 fixes the August Tomcat advisories. -->
-        <tomcat.version>11.0.25</tomcat.version>
+        <!-- Keep Connector/J, Netty, Tomcat and Jackson on the tested Boot BOM. -->
         <poi.version>5.5.1</poi.version>
         <commons-io.version>2.21.0</commons-io.version>
         <commons-compress.version>1.28.0</commons-compress.version>
-        <okio.version>1.17.6</okio.version>
         <maven-site-plugin.version>3.21.0</maven-site-plugin.version>
         <dependency-check.version>13.0.0</dependency-check.version>
         <dependency-check.data-directory>${project.basedir}/../../.dependency-check-data</dependency-check.data-directory>
@@ -72,16 +65,6 @@
                 <artifactId>commons-compress</artifactId>
                 <version>${commons-compress.version}</version>
             </dependency>
-            <!--
-              Ark Runtime 2.0.24 still combines OkHttp 2.x and 3.x on Okio 1.x.
-              Use the upstream 1.x security backport for CVE-2023-3635 rather
-              than forcing both vendor clients across an untested Okio ABI jump.
-            -->
-            <dependency>
-                <groupId>com.squareup.okio</groupId>
-                <artifactId>okio</artifactId>
-                <version>${okio.version}</version>
-            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -113,11 +96,6 @@
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
             <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.volcengine</groupId>
-            <artifactId>volcengine-java-sdk-ark-runtime</artifactId>
-            <version>${volcengine-ark.version}</version>
         </dependency>
 
         <dependency>

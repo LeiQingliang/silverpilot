@@ -30,6 +30,26 @@ class RootSecurityRegressionTests {
             recipes, meals, knowledge, new DemoAccessPolicy(true, "1,17"));
 
     @Test
+    void catalogQueriesNeedNoUserAndRejectPrivateReadsWritesAndExtraArguments() {
+        for (String name : List.of("my_health_reports", "my_service_orders", "book_service", "join_activity",
+                "get_health_report_detail", "cancel_service_order", "book_recipe", "my_recipe_orders")) {
+            assertThrows(IllegalArgumentException.class, () -> executor.readCatalog(name, Map.of()));
+        }
+        assertThrows(IllegalArgumentException.class, () -> executor.readCatalog("list_services", Map.of("userId", 1)));
+        assertThrows(IllegalArgumentException.class, () -> executor.readCatalog("list_recipes", Map.of("keyword", List.of())));
+        assertThrows(IllegalArgumentException.class, () -> executor.prepare("list_services", Map.of(), -1));
+        noBusinessCalls();
+        when(services.selectAllChildren()).thenReturn(new com.cecsmsserve.util.result.CommonResult<>(List.of()));
+        when(activities.selectNotBegin()).thenReturn(new com.cecsmsserve.util.result.CommonResult<>(List.of()));
+        when(recipes.getRecipeList(1, 8, null, null)).thenReturn(new com.cecsmsserve.util.result.CommonResult<>(
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>()));
+        assertTrue(executor.readCatalog("list_services", Map.of()).contains("服务"));
+        assertTrue(executor.readCatalog("list_available_activities", Map.of()).contains("活动"));
+        assertTrue(executor.readCatalog("list_recipes", Map.of()).contains("菜谱"));
+        verifyNoInteractions(memberships, orders, reports, meals);
+    }
+
+    @Test
     void bothDemoIdentitiesCannotPrepareOrExecuteAnyWriteEvenWithForgedPlan() {
         for (int id : List.of(1, 17)) {
             for (String tool : List.of("join_activity", "book_service", "cancel_service_order", "book_recipe", "cancel_recipe_order")) {

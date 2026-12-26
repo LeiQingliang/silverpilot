@@ -15,6 +15,8 @@ import com.cecsmsserve.util.result.CommonResult;
  */
 public interface IUserService extends IService<User> {
 
+    User findActiveSession(int id);
+
     CommonResult register(User user);
 
     CommonResult login(String loginName, String password);

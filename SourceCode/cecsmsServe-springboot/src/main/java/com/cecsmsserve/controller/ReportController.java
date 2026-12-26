@@ -44,7 +44,7 @@ public class ReportController {
             IReportService reportService,
             IUserService userService,
             DeepSeekClient deepSeekClient,
-            @Value("${deepseek.api.model:deepseek-v4-flash}") String model,
+            @Value("${deepseek.api.model:deepseek-flash}") String model,
             @Value("${deepseek.api.thinking-enabled:false}") boolean thinkingEnabled) {
         this.reportService = reportService;
         this.userService = userService;
@@ -58,7 +58,7 @@ public class ReportController {
         Integer currentUserId = attributeAsInteger(request, JWTInterceptor.USER_ID_ATTRIBUTE);
         Integer currentRole = attributeAsInteger(request, JWTInterceptor.USER_ROLE_ATTRIBUTE);
         if (currentUserId == null
-                || (!currentUserId.equals(uId) && !isHealthManager(currentRole))) {
+                || (!currentUserId.equals(uId) && (JWTInterceptor.isDemo(request) || !isHealthManager(currentRole)))) {
             return CommonResult.forbidden("无权查看该用户的健康报告");
         }
         return reportService.selectByuId(uId);
@@ -118,7 +118,7 @@ public class ReportController {
 
         Integer currentUserId = attributeAsInteger(request, JWTInterceptor.USER_ID_ATTRIBUTE);
         Integer currentRole = attributeAsInteger(request, JWTInterceptor.USER_ROLE_ATTRIBUTE);
-        boolean privileged = Integer.valueOf(1).equals(currentRole) || Integer.valueOf(3).equals(currentRole);
+        boolean privileged = !JWTInterceptor.isDemo(request) && isHealthManager(currentRole);
         if (currentUserId == null || (!currentUserId.equals(report.getuId()) && !privileged)) {
             return CommonResult.forbidden("无权查看该健康报告");
         }

@@ -14,10 +14,10 @@
     >
         <el-form :model="formData" ref="ruleFormRef" :rules="rules" status-icon>
             <el-form-item label="用户名" prop="username" label-width="30%">
-                <el-input v-model="formData.username" class="input" placeholder="输入用户名" style="width: 70%" />
+                <el-input v-model.trim="formData.username" class="input" placeholder="5-32位字母、数字或下划线" style="width: 70%" />
             </el-form-item>
             <el-form-item v-if="!isEdit" label="密码" prop="password" label-width="30%">
-                <el-input type="password" v-model="formData.password" placeholder="8-18位字母、数字或“_”，字母开头" class="input"
+                <el-input type="password" v-model="formData.password" placeholder="至少8个字符，最多72字节" class="input"
                     show-password style="width: 70%" />
             </el-form-item>
             <el-form-item label="姓名" prop="name" label-width="30%">
@@ -48,6 +48,7 @@
 </template>
 
 <script setup>
+import { newUsernameRules, newPasswordRules } from '@/utils/accountRules.js'
 import { ref, reactive } from 'vue'
 import { storeToRefs } from "pinia";
 import { useUserStore } from "../../../stores/user.js";
@@ -77,37 +78,8 @@ const handleClose = (done) => {
 }
 
 const rules = reactive({
-    username: [
-        {
-            required: true,
-            message: '请输入用户名',
-            trigger: 'blur'
-        },
-        {
-            min: 5,
-            max: 10,
-            message: '5-10个数字或字母组合',
-            trigger: 'blur'
-        }
-    ],
-    password: [
-        {
-            required: true,
-            message: '请输入密码',
-            trigger: 'blur'
-        },
-        {
-            pattern: /^[a-zA-Z]\w{7,17}$/,
-            message: '只能包含字母、数字、下划线,以字母开头',
-            trigger: 'change'
-        },
-        {
-            min: 8,
-            max: 18,
-            message: '8-18个字符',
-            trigger: 'blur'
-        }
-    ],
+    username: newUsernameRules,
+    password: newPasswordRules,
     name: [
         {
             required: true,

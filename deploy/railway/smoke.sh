@@ -126,7 +126,10 @@ import json
 import sys
 root = Path(sys.argv[1])
 assert '<html' in (root / 'login.html').read_text().lower(), 'Login page is missing'
-assert json.loads((root / 'health.json').read_text())['status'] == 'UP', 'Backend health is not UP'
+health = json.loads((root / 'health.json').read_text())
+assert health['status'] == 'UP', 'Backend health is not UP'
+for dependency in ('databaseContract', 'db', 'redis', 'knowledge'):
+    assert health['components'][dependency]['status'] == 'UP', f'{dependency} is unavailable'
 PY
 
 # Check an actual bundled image, not an SPA fallback with a 200 response.
@@ -216,7 +219,7 @@ echo 'Bootstrap passwords are compatible with the deployed backend; default pass
 # Exactly two PUTs fit the production edge's registration burst: first missing
 # CAPTCHA, then valid CAPTCHA. Replay is checked via consumed Redis state below,
 # not a third HTTP request which could be rejected by the edge instead.
-export SMOKE_REGISTRATION_NAME="ci_$(openssl rand -hex 8)"
+export SMOKE_REGISTRATION_NAME="ci__$(openssl rand -hex 14)"
 python3 - "$smoke_tmp/registration.json" <<'PY'
 import json
 import os
@@ -288,6 +291,49 @@ dc exec -T redis sh -c \
     sh "$registration_captcha_key" > "$smoke_tmp/registration-captcha-exists.txt"
 grep -qx 0 "$smoke_tmp/registration-captcha-exists.txt"
 expect_seed_accounts
+
+# Only the disposable CI network and its synthetic visitor are used here.
+# Reuse the existing isolated challenge fixture mechanism for a real form login.
+python3 - "$smoke_tmp" <<'PY'
+from pathlib import Path
+import hashlib, os, sys, uuid
+from urllib.parse import urlencode
+root = Path(sys.argv[1])
+challenge = 'ci-login-' + uuid.uuid4().hex
+(root / 'login-key.txt').write_text(challenge)
+(root / 'login-storage-key.txt').write_text(
+    'cecsms:security:captcha:' + hashlib.sha256(challenge.encode()).hexdigest()[:32])
+(root / 'login-body.txt').write_text(urlencode(dict(
+    loginName=os.environ['SMOKE_REGISTRATION_NAME'], password=os.environ['REGISTRATION_PASSWORD'], code='AB7Z')))
+PY
+dc exec -T redis sh -c \
+    'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --raw SET "$1" "$2" EX 300' \
+    sh "$(cat "$smoke_tmp/login-storage-key.txt")" AB7Z > "$smoke_tmp/login-captcha-set.txt"
+grep -qx OK "$smoke_tmp/login-captcha-set.txt"
+curl --fail --silent --show-error -X POST "$base_url/api/user/login/$(cat "$smoke_tmp/login-key.txt")" \
+    -H 'Content-Type: application/x-www-form-urlencoded' -H "Origin: $base_url" \
+    --data-binary "@$smoke_tmp/login-body.txt" -o "$smoke_tmp/login-result.json"
+python3 - "$smoke_tmp" <<'PY'
+from pathlib import Path
+import json, sys
+root = Path(sys.argv[1])
+login = json.loads((root / 'login-result.json').read_text())
+assert login['code'] == 200, 'Long credentials must survive the real login boundary'
+profile = login['result']
+assert set(profile) == {'id', 'username', 'roleId', 'name', 'token'}, 'Unexpected login fields'
+assert profile['roleId'] == 4 and len(profile['username']) == 32 and profile['token']
+(root / 'session-header').write_text('Authorization: Bearer ' + profile['token'] + '\n')
+PY
+curl --fail --silent --show-error -H "@$smoke_tmp/session-header" \
+    "$base_url/api/chat/status" -o "$smoke_tmp/status.json"
+python3 - "$smoke_tmp/status.json" <<'PY'
+import json, sys
+from pathlib import Path
+status = json.loads(Path(sys.argv[1]).read_text())
+assert status['knowledge']['ready'] and status['knowledge']['approvedDocuments'] > 0
+assert status['confirmationEnabled'] and status['capabilityCount'] > 0
+print('PASS: registered visitor signed in, minimal profile, knowledge and confirmation checks passed.')
+PY
 
 # Check the Java process and mount using the application's real UID.
 dc exec -T backend sh -c 'grep -Eq "^Uid:[[:space:]]+10001[[:space:]]" /proc/1/status' >> "$smoke_tmp/operations.log" 2>&1

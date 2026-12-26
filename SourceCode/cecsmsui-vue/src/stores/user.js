@@ -1,6 +1,6 @@
 import { defineStore } from "pinia"
 import $axios from '../utils/axios'
-import { ElNotification } from 'element-plus'
+import { ElMessage, ElNotification } from 'element-plus'
 
 export const useUserStore = defineStore('user', {
     state: () => {
@@ -33,11 +33,15 @@ export const useUserStore = defineStore('user', {
             } else if (this.searchName === '' && this.roleId === 3) {
                 this.getAllDoctors()
             } else {
-                const path = '/user/selectByNameOrIdNum/' + this.searchName
+                const path = '/user/selectByNameOrIdNum/' + encodeURIComponent(this.searchName.trim())
                 const { data: res } = await $axios.get(path)
                 if (res.code === 200) {
                     this.userData = res.result
                     this.total = this.userData.length
+                } else {
+                    this.userData = []
+                    this.total = 0
+                    ElMessage.warning(res.msg || '查询失败')
                 }
             }
         },
@@ -146,7 +150,7 @@ export const useUserStore = defineStore('user', {
             } else {
                 ElNotification({
                     title: '失败',
-                    message: '未知错误，修改失败',
+                    message: res.msg || '修改失败，请重试',
                     type: 'error',
                 })
             }
@@ -154,10 +158,7 @@ export const useUserStore = defineStore('user', {
 
         // 注销用户（置 roleId 为 0）
         async logout(row) {
-            row.roleId = 0
-            this.formData = JSON.parse(JSON.stringify(row))
-            const path = '/user/update'
-            const { data: res } = await $axios.post(path, this.formData)
+            const { data: res } = await $axios.post('/user/update', { id: row.id, roleId: 0 })
             if (res.code === 200) {
                 ElNotification({
                     title: '成功',

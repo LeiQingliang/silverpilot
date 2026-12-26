@@ -128,7 +128,7 @@ const encodeBase64Url = (value) => Buffer.from(JSON.stringify(value)).toString('
 const buildToken = (userId) => {
   const now = Math.floor(Date.now() / 1000)
   const header = encodeBase64Url({ alg: 'HS256', typ: 'JWT' })
-  const payload = encodeBase64Url({ iss: 'cecsms-serve', sub: String(userId), aud: String(userId), iat: now, exp: now + 10_800 })
+  const payload = encodeBase64Url({ iss: 'cecsms-serve', sessionVersion: 0, sub: String(userId), aud: String(userId), iat: now, exp: now + 10_800 })
   const unsignedToken = `${header}.${payload}`
   const signature = createHmac('sha256', jwtSecret).update(unsignedToken).digest('base64url')
   return `${unsignedToken}.${signature}`

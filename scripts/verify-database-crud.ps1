@@ -29,7 +29,7 @@ function New-ProbeToken([string]$Secret, [int]$UserId) {
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     $headerJson = [ordered]@{ alg = 'HS256'; typ = 'JWT' } | ConvertTo-Json -Compress
     $payloadJson = [ordered]@{
-        iss = 'cecsms-serve'; sub = [string]$UserId; aud = [string]$UserId
+        iss = 'cecsms-serve'; sessionVersion = 0; sub = [string]$UserId; aud = [string]$UserId
         iat = $now; exp = $now + 300
     } | ConvertTo-Json -Compress
     $header = ConvertTo-Base64Url ([Text.Encoding]::UTF8.GetBytes($headerJson))

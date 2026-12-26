@@ -192,6 +192,14 @@ public class ChatController {
             trace.add(step("INTAKE", "需求已接收", "completed",
                     attachments.isEmpty() ? "文本任务" : "文本 + " + attachments.size() + " 张图片"));
 
+            var safetyReply = safetyService.immediateReply(requestBody.messages().getLast().content());
+            if (safetyReply != null) {
+                trace.add(step("GUARDRAIL", "本地安全提示", "completed", "未向外部模型发送信息，未调用业务工具"));
+                RunSummary summary = recordRun(runId, userId, null, modality,
+                        AgentRunService.COMPLETED, startedNanos, 0, 0, 0, 0, false, null,
+                        promptVersion, TokenUsage.ZERO, startedAt);
+                return ResponseEntity.ok(ChatResponse.success(safetyReply.message(), summary, trace));
+            }
             provider = providerService.resolve(requestBody.provider(), !attachments.isEmpty());
             trace.add(step("ROUTING", "模型路由", "completed",
                     provider.displayName() + " · " + provider.model()));
@@ -206,6 +214,7 @@ public class ChatController {
                             || !toolExecutor.isMutating(String.valueOf(((Map<?, ?>) tool.get("function")).get("name"))))
                     .toList();
             Set<String> seenToolCallIds = new java.util.HashSet<>();
+            Set<String> retrievedSources = new java.util.LinkedHashSet<>();
             boolean toolExecuted = false;
             boolean correctionIssued = false;
 
@@ -226,7 +235,7 @@ public class ChatController {
                 if (!modelToolCalls.isEmpty()) {
                     validateToolBatch(modelToolCalls, toolCalls, seenToolCallIds);
                     toolExecuted = true;
-                    ToolDispatch dispatch = executeToolCalls(modelToolCalls, messages, userId, trace);
+                    ToolDispatch dispatch = executeToolCalls(modelToolCalls, messages, userId, trace, retrievedSources);
                     toolCalls += dispatch.toolCalls();
                     successfulTools += dispatch.successfulTools();
                     failedTools += dispatch.failedTools();
@@ -247,15 +256,18 @@ public class ChatController {
                 if (reply.isBlank()) {
                     throw new AiProviderException("AI 没有生成有效回复，请重试", 502);
                 }
-                if (!toolExecuted && !correctionIssued && isFakeSuccessReply(reply)) {
-                    messages.add(Map.of(
-                            "role", "user",
-                            "content", "你没有调用业务工具，不能宣称操作成功。请调用相应工具并依据真实结果回答。"));
-                    correctionIssued = true;
-                    trace.add(step("GUARDRAIL", "真实性校验", "corrected",
-                            "已阻止无工具依据的成功声明"));
-                    continue;
+                // This endpoint only reads or returns PENDING. Only the separate confirmation can commit.
+                if (isFakeSuccessReply(reply)) {
+                    trace.add(step("GUARDRAIL", "真实性校验", "corrected", "已阻止未经确认的写入声明"));
+                    if (!correctionIssued && iteration + 1 < maxToolIterations) {
+                        messages.add(Map.of("role", "user", "content",
+                                "当前对话没有执行写入。请如实说明查询结果，不能宣称新操作已成功。需要写入时请创建待确认操作。"));
+                        correctionIssued = true;
+                        continue;
+                    }
+                    reply = "本次对话未执行任何更改。如需办理业务，请核对待确认操作并亲自确认。";
                 }
+                reply = groundCitations(reply, retrievedSources);
                 trace.add(step("RESPONSE", "结果已生成", "completed",
                         toolExecuted ? "已基于真实工具结果回答" : "无需业务工具"));
                 RunSummary summary = recordRun(runId, userId, provider, modality,
@@ -487,7 +499,7 @@ public class ChatController {
 
     private ToolDispatch executeToolCalls(
             List<?> toolCalls, List<Map<String, Object>> messages, Integer userId,
-            List<TraceStep> trace) {
+            List<TraceStep> trace, Set<String> retrievedSources) {
         int calls = 0;
         int successes = 0;
         int failures = 0;
@@ -529,6 +541,9 @@ public class ChatController {
             }
 
             ToolExecutor.ToolResult result = toolExecutor.execute(plan, userId);
+            if (result.success() && "search_knowledge_base".equals(plan.name())) {
+                retrievedSources.addAll(result.knowledgeSourceIds());
+            }
             actionService.recordImmediate(userId, plan, result);
             messages.add(toolMessage(toolCallId, result.content()));
             if (result.success()) successes++; else failures++;
@@ -593,19 +608,35 @@ public class ChatController {
                 + result;
     }
 
-    private boolean isFakeSuccessReply(String reply) {
-        String normalized = reply.toLowerCase();
-        return normalized.contains("预约成功")
-                || normalized.contains("报名成功")
-                || normalized.contains("取消成功")
-                || normalized.contains("订单待受理")
-                || normalized.contains("已成功")
-                || normalized.contains("已经为您")
-                || normalized.contains("已完成")
-                || normalized.contains("已报名")
-                || normalized.contains("已预约")
-                || normalized.contains("已取消")
-                || normalized.contains("successfully");
+    private static final java.util.regex.Pattern UNCONFIRMED_WRITE = java.util.regex.Pattern.compile(
+            "(?:预约|预订|报名|取消|下单|退订|修改|删除|提交订单)(?:已|操作)?成功"
+                    + "|(?:已|已经)(?:成功)?(?:帮您|为您|帮你|为你)?(?:成功)?(?:完成)?(?:了)?(?:预约|预订|报名|取消|下单|退订|修改|删除|提交订单)"
+                    + "|(?:successfully (?:booked|cancelled|canceled|registered|placed)|(?:booking|order) (?:has been |was )?(?:placed|confirmed|cancell?ed))",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    static boolean isFakeSuccessReply(String reply) {
+        return UNCONFIRMED_WRITE.matcher(reply.replaceAll("[\\s\\p{Z}*]+", "")).find()
+                || UNCONFIRMED_WRITE.matcher(reply).find();
+    }
+
+    private static final java.util.regex.Pattern CITATION = java.util.regex.Pattern.compile(
+            "\\[KB:([^\\]\\r\\n]*)\\]", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    static String groundCitations(String reply, Set<String> retrieved) {
+        Set<String> retained = new java.util.HashSet<>();
+        String cleaned = CITATION.matcher(reply).replaceAll(match -> {
+            String source = match.group(1).trim();
+            if (!retrieved.contains(source)) return "";
+            retained.add(source);
+            return java.util.regex.Matcher.quoteReplacement("[KB:" + source + "]");
+        }).strip();
+        if (cleaned.isEmpty()) cleaned = "本次没有可核验的答复，请补充问题或联系工作人员。";
+        if (retained.isEmpty() && !retrieved.isEmpty()) {
+            String sources = retrieved.stream().limit(3).map(id -> "[KB:" + id + "]")
+                    .collect(java.util.stream.Collectors.joining(" "));
+            return cleaned + "\n\n本次检索资料：" + sources;
+        }
+        return cleaned;
     }
 
     private String cleanReply(String reply) {

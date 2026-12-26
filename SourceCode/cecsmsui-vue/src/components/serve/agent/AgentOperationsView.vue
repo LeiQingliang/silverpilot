@@ -77,7 +77,7 @@
         <div v-if="knowledgeInteractions.length" class="compact-list">
           <article v-for="item in knowledgeInteractions" :key="item.id">
             <span :class="['status-dot', statusTone(item.status)]"></span>
-            <div><strong>用户 #{{ item.userId }} 发起知识检索</strong><small>{{ formatDate(item.createdAt) }}</small></div>
+            <div><strong>{{ item.userId == null ? '社区用户' : '用户 #' + item.userId }} 发起知识检索</strong><small>{{ formatDate(item.createdAt) }}</small></div>
             <em :class="statusTone(item.status)">{{ statusLabel(item.status) }}</em>
           </article>
         </div>
@@ -103,7 +103,7 @@
         </template>
         <div class="table-scroll">
           <el-table :data="analytics.recentRuns" empty-text="暂无运行记录" table-layout="fixed">
-            <el-table-column prop="userId" label="用户" width="78"><template #default="scope">#{{ scope.row.userId }}</template></el-table-column>
+            <el-table-column prop="userId" label="用户" width="78"><template #default="scope">{{ scope.row.userId == null ? '已隐藏' : '#' + scope.row.userId }}</template></el-table-column>
             <el-table-column prop="provider" label="服务引擎" min-width="120" show-overflow-tooltip />
             <el-table-column prop="inputModality" label="输入" width="92"><template #default="scope">{{ scope.row.inputModality === 'TEXT' ? '文字' : '图文' }}</template></el-table-column>
             <el-table-column prop="status" label="状态" width="112"><template #default="scope"><el-tag :type="tagType(scope.row.status)" effect="plain" size="small">{{ statusLabel(scope.row.status) }}</el-tag></template></el-table-column>

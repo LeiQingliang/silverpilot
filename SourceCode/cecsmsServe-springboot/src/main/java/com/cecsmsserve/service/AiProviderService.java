@@ -33,7 +33,7 @@ public class AiProviderService {
             DoubaoClient doubaoClient,
             LongCatClient longCatClient,
             MockAiProviderClient mockClient,
-            @Value("${deepseek.api.model:deepseek-v4-flash}") String deepSeekModel,
+            @Value("${deepseek.api.model:deepseek-flash}") String deepSeekModel,
             @Value("${deepseek.api.thinking-enabled:false}") boolean deepSeekThinking,
             @Value("${agent.ai.mock-enabled:false}") boolean mockEnabled,
             @Value("${agent.ai.max-completion-tokens:1800}") int maxCompletionTokens,

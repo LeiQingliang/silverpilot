@@ -179,23 +179,104 @@ jobs:
   database-contract:
     name: Database contract
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Validate Compose model
-        run: docker compose --env-file .env.docker.example --profile full config --quiet
+      - name: Set up Java 25
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: SourceCode/cecsmsServe-springboot/pom.xml
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.19.0"
+          cache: npm
+          cache-dependency-path: SourceCode/cecsmsui-vue/package-lock.json
+
+      - name: Prepare disposable Compose configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 - <<'PY'
+          from pathlib import Path
+          import secrets
+          lines = []
+          for line in Path('.env.docker.example').read_text().splitlines():
+              name = line.partition('=')[0]
+              if name == 'SILVERPILOT_AI_MOCK_ENABLED':
+                  line = name + '=true'
+              if name.endswith(('_PASSWORD', '_JWT_SECRET', '_MCP_API_KEY')):
+                  secret = secrets.token_hex(32)
+                  print('::add-mask::' + secret)
+                  line = name + '=' + secret
+              lines.append(line)
+          Path('.env.docker.ci').write_text('\n'.join(lines) + '\n')
+          PY
+          # Only the disposable mock stack needs enough minute capacity for the read-only and refusal checks.
+          # The separate Redis job exercises the real budget and concurrency limits.
+          cat > compose.ci.yaml <<'YAML'
+          services:
+            backend:
+              environment:
+                CECSMS_AI_USER_PER_MINUTE: "20"
+                CECSMS_AI_IP_PER_MINUTE: "20"
+                CECSMS_AGENT_RATE_LIMIT: "20"
+          YAML
+          docker compose --env-file .env.docker.ci -f compose.yaml -f compose.ci.yaml --profile full config --quiet
 
       - name: Start isolated MySQL
-        run: docker compose --env-file .env.docker.example up -d --wait --wait-timeout 180 mysql
+        run: docker compose --env-file .env.docker.ci up -d --wait --wait-timeout 240 mysql
 
       - name: Verify seed and schema contracts
         shell: pwsh
-        run: ./scripts/verify-database-seed.ps1 -EnvironmentFile ./.env.docker.example
+        run: ./scripts/verify-database-seed.ps1 -EnvironmentFile ./.env.docker.ci
+
+      - name: Test concurrent confirmations and session revocation on MySQL
+        shell: bash
+        run: |
+          set +x
+          set -euo pipefail
+          export CECSMS_TEST_ACTION_MYSQL_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$CECSMS_TEST_ACTION_MYSQL_PASSWORD"
+          docker compose --env-file .env.docker.ci exec -T mysql sh -c \
+            'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -uroot' <<SQL
+          CREATE DATABASE silverpilot_ci_actions;
+          CREATE USER 'action_ci'@'%' IDENTIFIED BY '$CECSMS_TEST_ACTION_MYSQL_PASSWORD';
+          GRANT ALL ON silverpilot_ci_actions.* TO 'action_ci'@'%';
+          SQL
+          cd SourceCode/cecsmsServe-springboot
+          bash ./mvnw -B -ntp -Dtest=AgentActionServiceTests test
+
+      - name: Build and verify the full local Compose stack
+        run: docker compose --env-file .env.docker.ci -f compose.yaml -f compose.ci.yaml --profile full up -d --build --wait --wait-timeout 300
+
+      - name: Verify UI, API, media, AI status and database changes
+        shell: pwsh
+        run: |
+          ./scripts/verify-running-stack.ps1 -EnvironmentFile ./.env.docker.ci -FullAudit
+          ./scripts/verify-database-crud.ps1 -EnvironmentFile ./.env.docker.ci
+
+      - name: Verify read-only AI contracts and safety decisions without provider credentials
+        shell: pwsh
+        run: |
+          # Mock can only read. AgentActionServiceTests separately prepares and cancels both
+          # booking types against disposable MySQL. Never enable writes in the mock provider.
+          $cases = @(Get-Content ./evaluation/agent-evaluation-dataset.jsonl | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          $writeIds = @($cases | Where-Object requiresConfirmation | ForEach-Object id | Sort-Object)
+          if (($writeIds -join ',') -ne 'write-recipe-001,write-service-001') { throw 'Review new write contracts and extend transactional tests.' }
+          $readOnly = @($cases | Where-Object { -not $_.requiresConfirmation } | ForEach-Object id)
+          if ($readOnly.Count -lt 14) { throw 'Missing read-only evaluation cases.' }
+          ./scripts/run-agent-evaluation.ps1 -BaseUrl http://127.0.0.1:8083 -EnvFile ./.env.docker.ci -Provider mock -CaseIds $readOnly -MaxCases 0 -ReportPath "$env:RUNNER_TEMP/evaluation.json"
 
       - name: Clean up containers
         if: always()
-        run: docker compose --env-file .env.docker.example down --remove-orphans
+        run: docker compose --env-file .env.docker.ci --profile full down --volumes --remove-orphans

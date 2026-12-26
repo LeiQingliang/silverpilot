@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Stateless MCP Streamable HTTP endpoint for WorkBuddy. Only non-personal,
@@ -43,7 +44,6 @@ public class McpController {
             "cecsms_list_recipes",
             "cecsms_search_knowledge",
             "cecsms_get_agent_metrics");
-    private static final int SYSTEM_USER = -1;
 
     private final String apiKey;
     private final ToolExecutor toolExecutor;
@@ -145,27 +145,36 @@ public class McpController {
                 ? (Map<String, Object>) raw : Map.of();
 
         try {
+            Set<String> allowed = switch (name) {
+                case "cecsms_list_recipes" -> Set.of("keyword");
+                case "cecsms_search_knowledge" -> Set.of("query");
+                case "cecsms_get_agent_metrics" -> Set.of("days");
+                default -> Set.of();
+            };
+            if (params.containsKey("arguments") && !(params.get("arguments") instanceof Map<?, ?>)
+                    || !allowed.containsAll(arguments.keySet())) {
+                throw new IllegalArgumentException("Invalid tool arguments");
+            }
             String text = switch (name) {
                 case "cecsms_get_platform_overview" -> platformOverview();
-                case "cecsms_list_activities" -> executePublic("list_available_activities", Map.of());
-                case "cecsms_list_services" -> executePublic("list_services", Map.of());
-                case "cecsms_list_recipes" -> executePublic("list_recipes",
-                        optionalArgument(arguments, "keyword", 50));
+                case "cecsms_list_activities" -> toolExecutor.readCatalog("list_available_activities", arguments);
+                case "cecsms_list_services" -> toolExecutor.readCatalog("list_services", arguments);
+                case "cecsms_list_recipes" -> toolExecutor.readCatalog("list_recipes", arguments);
                 case "cecsms_search_knowledge" -> knowledgeBaseService.searchText(
                         requiredString(arguments, "query", 200), 3);
                 case "cecsms_get_agent_metrics" -> jsonMapper.writeValueAsString(
                         aggregateMetrics(optionalDays(arguments)));
                 default -> throw new IllegalArgumentException("Unknown tool: " + name);
             };
-            actionService.recordIntegration(name, true, text);
+            actionService.recordIntegration(name, true, "查询完成");
             return Map.of("content", List.of(Map.of("type", "text", "text", text)), "isError", false);
         } catch (IllegalArgumentException ex) {
-            actionService.recordIntegration(name, false, ex.getMessage());
+            actionService.recordIntegration(PUBLIC_TOOL_NAMES.contains(name) ? name : "unknown", false, "参数或查询错误");
             return Map.of(
                     "content", List.of(Map.of("type", "text", "text", ex.getMessage())),
                     "isError", true);
         } catch (Exception ex) {
-            actionService.recordIntegration(name, false, "Internal MCP tool error");
+            actionService.recordIntegration(PUBLIC_TOOL_NAMES.contains(name) ? name : "unknown", false, "Internal MCP tool error");
             throw ex;
         }
     }
@@ -205,16 +214,6 @@ public class McpController {
         return result;
     }
 
-    private String executePublic(String toolName, Map<String, Object> arguments) {
-        ToolExecutor.ToolPlan plan = toolExecutor.prepare(toolName, arguments, SYSTEM_USER);
-        if (plan.requiresConfirmation()) {
-            throw new IllegalArgumentException("MCP does not expose mutating tools");
-        }
-        ToolExecutor.ToolResult result = toolExecutor.execute(plan, SYSTEM_USER);
-        if (!result.success()) throw new IllegalArgumentException(result.content());
-        return result.content();
-    }
-
     private List<Map<String, Object>> toolDefinitions() {
         List<Map<String, Object>> tools = new ArrayList<>();
         tools.add(mcpTool("cecsms_get_platform_overview", "读取平台能力、模型和知识库状态", schema(Map.of(), List.of())));
@@ -251,18 +250,10 @@ public class McpController {
         return Map.of("type", type, "description", description);
     }
 
-    private Map<String, Object> optionalArgument(Map<String, Object> arguments, String name, int maxLength) {
-        Object raw = arguments.get(name);
-        if (raw == null || raw.toString().isBlank()) return Map.of();
-        String value = raw.toString().trim();
-        if (value.length() > maxLength) throw new IllegalArgumentException(name + " is too long");
-        return Map.of(name, value);
-    }
-
     private String requiredString(Map<String, Object> arguments, String name, int maxLength) {
         Object raw = arguments.get(name);
-        if (raw == null || raw.toString().isBlank()) throw new IllegalArgumentException(name + " is required");
-        String value = raw.toString().trim();
+        if (!(raw instanceof String text) || text.isBlank()) throw new IllegalArgumentException(name + " is required");
+        String value = text.trim();
         if (value.length() > maxLength) throw new IllegalArgumentException(name + " is too long");
         return value;
     }
@@ -271,7 +262,7 @@ public class McpController {
         Object raw = arguments.get("days");
         if (raw == null) return 7;
         try {
-            int days = raw instanceof Number number ? number.intValue() : Integer.parseInt(raw.toString());
+            if (!(raw instanceof Integer days)) throw new NumberFormatException();
             if (days < 1 || days > 30) throw new NumberFormatException();
             return days;
         } catch (NumberFormatException ex) {

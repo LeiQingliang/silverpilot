@@ -6,8 +6,13 @@ on:
       - main
     paths:
       - deploy/railway/**
-      - SourceCode/cecsmsServe-springboot/src/main/java/com/cecsmsserve/service/impl/UserServiceImpl.java
-      - SourceCode/cecsmsServe-springboot/src/test/java/com/cecsmsserve/service/UserRegistrationSecurityTests.java
+      - SourceCode/**
+      - database/**
+      - knowledge-base/ima-ready/**
+      - image/**
+      - file/**
+      - video/**
+      - runtime-versions.json
       - .github/workflows/railway-deployment.yml
   workflow_dispatch:
 

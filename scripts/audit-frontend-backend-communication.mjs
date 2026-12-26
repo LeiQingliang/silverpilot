@@ -38,7 +38,7 @@ const buildToken = (userId) => {
   const now = Math.floor(Date.now() / 1000)
   const header = encodeJson({ alg: 'HS256', typ: 'JWT' })
   const payload = encodeJson({
-    iss: 'cecsms-serve',
+    iss: 'cecsms-serve', sessionVersion: 0,
     sub: String(userId),
     aud: String(userId),
     iat: now,
@@ -394,7 +394,15 @@ const run = async () => {
 
   await runCheck('Agent runtime status through /api', async () => {
     const { data } = await request('/api/chat/status', { token: userToken })
-    assert.equal(data.configured, true)
+    assert.ok(Array.isArray(data.providers) && data.providers.length > 0)
+    assert.equal(typeof data.configured, 'boolean')
+    assert.equal(data.configured, data.providers.some(provider => provider.configured === true))
+    if (process.env.SILVERPILOT_AI_MOCK_ENABLED === 'true') {
+      assert.ok(data.providers.some(provider => provider.id === 'mock' && provider.configured))
+    }
+    if (process.env.SILVERPILOT_DEEPSEEK_API_KEY || process.env.CECSMS_QA_LIVE_REPORT_AI === 'true') {
+      assert.ok(data.providers.some(provider => provider.id === 'deepseek' && provider.configured))
+    }
     assert.ok(Number(data.capabilityCount) >= 13)
     assert.equal(data.knowledge?.ready, true)
   })
@@ -432,6 +440,18 @@ const run = async () => {
     assert.equal(data.result?.tools?.length, 6)
     assert.ok(data.result.tools.every((tool) => tool.annotations?.readOnlyHint === true && tool.annotations?.destructiveHint !== true))
   })
+
+  for (const name of ['cecsms_list_services', 'cecsms_list_recipes', 'cecsms_list_activities']) {
+    await runCheck('MCP catalog query ' + name, async () => {
+      const { data } = await request('/api/mcp', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${mcpApiKey}`, Accept: 'application/json' },
+        body: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name, arguments: {} } }
+      })
+      assert.equal(data.result?.isError, false)
+      assert.ok(data.result.content?.[0]?.text?.length > 0)
+    })
+  }
 
   const assetPaths = new Set()
   for (const payload of observedPayloads) collectAssetPaths(payload, assetPaths)

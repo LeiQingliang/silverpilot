@@ -18,7 +18,7 @@ $repositoryImageRoot = [System.IO.Path]::GetFullPath((Join-Path $projectRoot 'im
 $schemaName = 'qa_seed_' + [Guid]::NewGuid().ToString('N')
 $remoteSeedFile = "/tmp/$schemaName.sql"
 $requiredTables = @(
-    'activity', 'activity_state', 'activity_type', 'agent_action', 'agent_run', 'agent_feedback', 'agent_feedback_event',
+    'account_state','activity', 'activity_state', 'activity_type', 'agent_action', 'agent_run', 'agent_feedback', 'agent_feedback_event',
     'comment', 'emergency_help', 'message', 'message_receiver', 'news', 'order_state',
     'recipe', 'recipe_order', 'report', 'role', 'role_function', 'service_order',
     'service_type', 'sys_function', 'user', 'user_activity'

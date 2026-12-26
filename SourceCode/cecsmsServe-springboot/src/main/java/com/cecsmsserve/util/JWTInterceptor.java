@@ -22,6 +22,12 @@ public class JWTInterceptor implements HandlerInterceptor {
     public static final String USER_ID_ATTRIBUTE = JWTInterceptor.class.getName() + ".userId";
     public static final String USER_ROLE_ATTRIBUTE = JWTInterceptor.class.getName() + ".userRole";
 
+    public static final String DEMO_ATTRIBUTE = JWTInterceptor.class.getName() + ".readOnlyDemo";
+
+    public static boolean isDemo(HttpServletRequest request) {
+        return Boolean.TRUE.equals(request.getAttribute(DEMO_ATTRIBUTE));
+    }
+
     private static final Logger log = LoggerFactory.getLogger(JWTInterceptor.class);
 
     private final IUserService userService;
@@ -47,15 +53,18 @@ public class JWTInterceptor implements HandlerInterceptor {
         }
 
         try {
-            Integer userId = jwtUtil.getUserId(token);
-            User user = userService.getById(userId);
-            if (user == null) {
+            JWTUtil.Session session = jwtUtil.session(token);
+            Integer userId = session.userId();
+            User user = userService.findActiveSession(userId);
+            if (user == null || !user.hasActiveRole()) {
                 sendUnauthorized(response, "用户不存在，请重新登录");
                 return false;
             }
+            jwtUtil.requireCurrent(session, user);
+            request.setAttribute(DEMO_ATTRIBUTE, demoAccessPolicy.isReadOnly(userId));
             request.setAttribute(USER_ID_ATTRIBUTE, userId);
             request.setAttribute(USER_ROLE_ATTRIBUTE, user.getRoleId());
-            if (demoAccessPolicy.isReadOnly(userId)
+            if (isDemo(request)
                     && !demoAccessPolicy.permits(request.getMethod(), handler)) {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 response.setCharacterEncoding(StandardCharsets.UTF_8.name());

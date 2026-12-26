@@ -4,6 +4,12 @@
 !.env.example
 !.env.*.example
 user.txt
+/outputs/
+/work/auth-qa/
+*.dpapi
+private-owner.json
+private-member.json
+sessions.json
 **/application-local.properties
 **/application-host.properties
 .startup-build-state.json

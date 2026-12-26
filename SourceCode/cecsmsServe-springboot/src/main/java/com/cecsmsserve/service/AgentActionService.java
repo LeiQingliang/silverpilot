@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -56,12 +57,17 @@ public class AgentActionService {
         this.historyLimit = Math.max(1, Math.min(historyLimit, 100));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ActionView createPending(Integer userId, ToolExecutor.ToolPlan plan) {
-        if (userId == null || plan == null || !plan.requiresConfirmation()) {
+        if (userId == null || userId <= 0 || plan == null || !plan.requiresConfirmation()) {
             throw new IllegalArgumentException("待确认操作参数无效");
         }
 
+        // The first request has no action row to lock. Serialize on the stable
+        // account row before checking for an equivalent live confirmation.
+        if (!userId.equals(mapper.lockAccount(userId))) {
+            throw new IllegalArgumentException("用户不存在");
+        }
         String argumentsJson = writeArguments(plan.arguments());
         String requestKey = sha256(userId + "\n" + plan.name() + "\n" + argumentsJson);
         LocalDateTime now = LocalDateTime.now();
@@ -101,10 +107,11 @@ public class AgentActionService {
         action.setRequestKey(sha256(userId + "\n" + plan.name() + "\n" + now + "\n" + UUID.randomUUID()));
         action.setUserId(userId);
         action.setToolName(plan.name());
-        action.setSummary(truncate(plan.summary(), 500));
+        // Keep operational counts, never a second copy of free text, a report or a search result.
+        action.setSummary("查询 " + plan.name());
         action.setRequiresConfirmation(false);
         action.setStatus(result.success() ? SUCCEEDED : FAILED);
-        action.setResultMessage(truncate(result.content(), 1000));
+        action.setResultMessage(result.success() ? "查询完成" : "查询未完成");
         action.setCreatedAt(now);
         action.setUpdatedAt(now);
         action.setExecutedAt(now);
@@ -210,6 +217,12 @@ public class AgentActionService {
             return new ActionExecution(false, terminalMessage(action), toView(action));
         }
         LocalDateTime now = LocalDateTime.now();
+        if (action.getExpiresAt() == null || !action.getExpiresAt().isAfter(now)) {
+            expire(action.getId(), now);
+            action.setStatus(EXPIRED);
+            action.setArgumentsJson(null);
+            return new ActionExecution(false, "确认已过期，请重新发起操作", toView(action));
+        }
         int updated = mapper.update(null, new LambdaUpdateWrapper<AgentAction>()
                 .eq(AgentAction::getId, action.getId())
                 .eq(AgentAction::getStatus, PENDING)
@@ -245,12 +258,16 @@ public class AgentActionService {
     public List<ActionView> readOnlyHistory(Integer userId, int requestedLimit) {
         if (userId == null || userId < 1) throw new IllegalArgumentException("用户身份无效");
         int limit = Math.max(1, Math.min(requestedLimit, historyLimit));
+        boolean shared = toolExecutor.isReadOnly(userId);
         return mapper.selectList(new LambdaQueryWrapper<AgentAction>()
                         .eq(AgentAction::getUserId, userId)
                         .orderByDesc(AgentAction::getId)
                         .last("LIMIT " + limit))
                 .stream()
-                .map(this::toView)
+                .map(action -> shared
+                        ? new ActionView(action.getId(), null, action.getToolName(), "演示查询",
+                                action.getStatus(), null, null, action.getCreatedAt(), action.getExecutedAt())
+                        : toView(action))
                 .toList();
     }
 
@@ -284,7 +301,7 @@ public class AgentActionService {
         AgentAction action = mapper.selectOne(new LambdaQueryWrapper<AgentAction>()
                 .eq(AgentAction::getUserId, userId)
                 .eq(AgentAction::getConfirmationToken, token)
-                .last("LIMIT 1"));
+                .last("LIMIT 1 FOR UPDATE"));
         if (action == null) {
             throw new IllegalArgumentException("待确认操作不存在或不属于当前用户");
         }

@@ -87,7 +87,7 @@ DeepSeek 文本 Agent：
 
 ```dotenv
 SILVERPILOT_DEEPSEEK_API_KEY=<在本机粘贴 DeepSeek API Key>
-SILVERPILOT_DEEPSEEK_MODEL=deepseek-v4-flash
+SILVERPILOT_DEEPSEEK_MODEL=deepseek-flash
 SILVERPILOT_DEEPSEEK_THINKING_ENABLED=false
 ```
 
@@ -254,7 +254,7 @@ Set-Location ..\..
 | 厂商/平台 | 完整接口地址 | 当前模型示例 | 本项目接入判断 |
 | --- | --- | --- | --- |
 | [OpenAI](https://developers.openai.com/api/reference/resources/chat) | `https://api.openai.com/v1/chat/completions` | 从 `/v1/models` 选择明确支持工具调用的模型 | 通用适配器；本项目当前仍用 Chat Completions，不要直接换成 Responses 响应格式 |
-| [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) | `https://api.deepseek.com/v1/chat/completions` | `deepseek-v4-flash`、`deepseek-v4-pro` | 已内置；优先按第 3 节配置 |
+| [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) | `https://api.deepseek.com/v1/chat/completions` | `deepseek-flash`，详见[官方模型说明](https://api-docs.deepseek.com/zh-cn/) | 已内置；优先按第 3 节配置 |
 | [火山方舟/豆包](https://api.volcengine.com/api-docs/view?action=ChatCompletions&serviceCode=ark&version=2024-01-01) | `https://ark.cn-beijing.volces.com/api/v3/chat/completions` | 控制台模型/Endpoint ID | 已内置；当前唯一自动图片通道 |
 | [阿里云百炼/通义千问](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions) | `https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions` | `qwen-plus` 或控制台当前模型 ID | 通用适配器；Key、Workspace 和地域必须匹配，逐模型验证 tools/JSON/图片 |
 | [智谱 GLM](https://docs.bigmodel.cn/cn/guide/develop/openai/introduction) | `https://open.bigmodel.cn/api/paas/v4/chat/completions` | `glm-5.2` | 通用适配器；官方兼容接口支持 Function Calling，视觉模型需单独验证 |
@@ -462,7 +462,7 @@ AiProviderService
 
 | 目标 | 建议起点 | 原因与边界 |
 | --- | --- | --- |
-| 最少改代码完成文本 Agent | DeepSeek `deepseek-v4-flash` | 当前已内置且覆盖 tools/JSON；仍需真实在线评测和费用监控 |
+| 最少改代码完成文本 Agent | DeepSeek `deepseek-flash` | 当前已内置且覆盖 tools/JSON；仍需真实在线评测和费用监控 |
 | 需要图片理解 | 豆包/火山方舟 | 当前图片路由已实现；必须配置准确 Endpoint ID |
 | 无 Key 做前后端联调 | 显式 Mock | 不收费且可验证权限/只读工具；不能代表模型质量 |
 | 快速比较多个兼容模型 | 先实现第 6 节通用适配器 | 保持同一工具契约与观测口径；每个模型仍需单独验收 |

@@ -1,0 +1,22 @@
+# Local operator documents, generated artifacts and credential files.
+.git/
+.env
+.env.*
+**/.env
+**/.env.*
+**/application-local.properties
+**/application-host.properties
+**/*.dpapi
+**/private-owner.json
+**/private-member.json
+**/sessions.json
+outputs/
+work/auth-qa/
+backups/
+.qa-artifacts/
+.dependency-check-data/
+**/node_modules/
+**/target/
+**/dist/
+**/logs/
+*.log
