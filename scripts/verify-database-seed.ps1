@@ -94,11 +94,22 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
         }
         $tableName = $parts[0]
         $columnName = $parts[1]
+        # Historical sample data must agree with profile/report validation.
+        if ("$tableName.$columnName" -in @('user.birthday', 'report.time')) { continue }
         $yearExpression = if ($parts[2] -eq 'year') { "``$columnName``" } else { "YEAR(``$columnName``)" }
         "SELECT COUNT(*) AS invalid_count FROM ``$tableName`` WHERE ``$columnName`` IS NOT NULL AND $yearExpression <> 2027"
     }
-    Assert-Scalar 'All non-null seed dates use year 2027' `
+    Assert-Scalar 'Demo schedule dates use year 2027' `
         ("SELECT COALESCE(SUM(invalid_count),0) FROM (" + ($dateYearChecks -join ' UNION ALL ') + ") seed_date_years;") '0'
+    Assert-Scalar 'All 18 example birthdays are historical with consistent ages' @'
+SELECT COUNT(*) FROM `user`
+WHERE `birthday` IS NOT NULL AND `birthday` < '2027-01-01' AND `birthday` <= CURRENT_DATE
+  AND age = TIMESTAMPDIFF(YEAR, birthday, CURRENT_DATE) AND age BETWEEN 0 AND 150;
+'@ '18'
+    Assert-Scalar 'All 8 example report timestamps are historical' @'
+SELECT COUNT(*) FROM report
+WHERE `time` IS NOT NULL AND `time` < '2027-01-01' AND `time` <= CURRENT_TIMESTAMP;
+'@ '8'
     Assert-Scalar 'Active foreign-key contract' @'
 SELECT COUNT(*) FROM information_schema.table_constraints
 WHERE constraint_schema=DATABASE() AND constraint_type='FOREIGN KEY'
@@ -144,6 +155,36 @@ JOIN service_type p ON p.id=o.typeBId
 JOIN service_type c ON c.id=o.typeSId
 WHERE p.leaderId IS NOT NULL OR c.leaderId<>p.id;
 '@ '0'
+
+    # Verify the optional repair only on the disposable schema, never the live volume.
+    $migrationPath = Join-Path $projectRoot 'database/migrations/20261226-demo-history.sql'
+    $migration = [System.IO.File]::ReadAllText($migrationPath)
+    if ($schemaName -notmatch '^qa_seed_[0-9a-f]{32}$') { throw 'Expected an isolated seed schema.' }
+    Invoke-SchemaSql @'
+UPDATE `user` SET birthday='2027-09-23', age=25 WHERE id=17;
+UPDATE `user` SET birthday='2027-03-09', age=63, name='Custom fixture' WHERE id=9;
+UPDATE report SET `time`='2027-01-15 14:30:00' WHERE id=8;
+UPDATE report SET `time`='2027-05-20 10:13:44', height=178.727 WHERE id=3;
+UPDATE `comment` SET user_name='Fixture alias', update_time='2027-04-20 00:00:00' WHERE user_id=17;
+'@ | Out-Null
+    $preview = @(Invoke-SchemaSql $migration)
+    if ($preview.Count -ne 2 -or $preview[0] -ne "preview`t1`t1" -or $preview[1] -ne "0`t0") {
+        throw 'Historical date preview must find only the two unchanged fixtures and update neither.'
+    }
+    $apply = "SET @silverpilot_date_changes='apply-20261226';`n$migration"
+    $changes = @(Invoke-SchemaSql $apply)
+    if ($changes.Count -ne 2 -or $changes[1] -ne "1`t1") { throw 'Unexpected historical date repair counts.' }
+    Assert-Scalar 'Restore only unmodified historical samples and keep comment aliases' @'
+SELECT
+  EXISTS(SELECT 1 FROM `user` WHERE id=17 AND birthday='2000-09-23' AND age=TIMESTAMPDIFF(YEAR,birthday,CURRENT_DATE))
+  AND EXISTS(SELECT 1 FROM `user` WHERE id=9 AND birthday='2027-03-09' AND name='Custom fixture')
+  AND EXISTS(SELECT 1 FROM report WHERE id=8 AND `time`='2025-01-15 14:30:00')
+  AND EXISTS(SELECT 1 FROM report WHERE id=3 AND `time`='2027-05-20 10:13:44' AND height=178.727)
+  AND EXISTS(SELECT 1 FROM `comment` WHERE user_id=17 AND user_name='Fixture alias' AND update_time='2027-04-20 00:00:00');
+'@ '1'
+    $repeat = @(Invoke-SchemaSql $apply)
+    if ($repeat.Count -ne 2 -or $repeat[1] -ne "0`t0") { throw 'Repeated date repair must be a no-op.' }
+    Write-Host '[PASS] Historical date repair preview, application and repeat execution.' -ForegroundColor Green
 
     $seedImagePaths = @(Invoke-SchemaSql @'
 SELECT `image` FROM `activity` WHERE `image` IS NOT NULL AND `image` <> ''
