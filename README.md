@@ -171,7 +171,7 @@ Pop-Location
 | --- | --- |
 | 部署与排障 | [本地部署](docs/DEPLOYMENT.md) · [Railway 部署](deploy/railway/README.md) · [公网入口与配额](deploy/railway/EDGE_PROTECTION.md) |
 | 修改模型、知识或运营流程 | [Provider 接入](docs/LLM_PROVIDER_INTEGRATION.md) · [运营指标与复测](docs/AI_OPERATIONS_WORKFLOW.md) · [AI 运营扩展验证](docs/AI_OPERATIONS_VALIDATION.md) · [CatPaw / LongCat](catpaw/README.md) |
-| 准备贡献或发布 | [贡献指南](CONTRIBUTING.md) · [评审与治理](GOVERNANCE.md) · [行为准则](CODE_OF_CONDUCT.md) · [版本策略](docs/VERSION_POLICY.md) · [发布与回滚](docs/RELEASE_PROCESS.md) · [变更记录](CHANGELOG.md) |
+| 准备贡献或发布 | [贡献指南](CONTRIBUTING.md) · [评审与治理](GOVERNANCE.md) · [OpenSSF 自评进度](https://www.bestpractices.dev/en/projects/18736/passing) · [行为准则](CODE_OF_CONDUCT.md) · [版本策略](docs/VERSION_POLICY.md) · [发布与回滚](docs/RELEASE_PROCESS.md) · [变更记录](CHANGELOG.md) |
 | 获取支持或报告漏洞 | [使用支持](SUPPORT.md) · [安全策略](SECURITY.md) · [私密报告漏洞](https://github.com/LeiQingliang/silverpilot/security/advisories/new) |
 | 下载演示素材 | [高清 MP4（约 296 MB）](https://github.com/LeiQingliang/silverpilot/releases/download/demo-video-2026-11-04/silverpilot-demo-original.mp4) · [归档与校验文件](https://github.com/LeiQingliang/silverpilot/releases/tag/demo-video-2026-11-04) |
 

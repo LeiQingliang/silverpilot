@@ -49,6 +49,8 @@
   "report_tracker_justification": "GitHub Issues tracks bugs and requests individually. https://github.com/LeiQingliang/silverpilot/issues",
   "report_responses_status": "Met",
   "report_responses_justification": "The 2–12 month window ending 2026-12-26 contained four actionable automated defect reports on PRs #1 and #2. The project acknowledges all four and documents their disposition in PR #15. No eligible user issues or discussions were found. This proposed answer counts automated reports, not human approvals. Recheck the window when filing. https://github.com/LeiQingliang/silverpilot/pull/15",
+  "enhancement_responses_status": "Unmet",
+  "enhancement_responses_justification": "No eligible enhancement requests were found in Issues or Discussions in the 2 to 12 month window ending 2026-12-26. The denominator is zero, so a majority response rate cannot be demonstrated. Reassess when there are eligible requests. https://github.com/LeiQingliang/silverpilot/issues?q=is%3Aissue",
   "report_archive_status": "Met",
   "report_archive_justification": "The project provides a searchable archive of open and closed reports, including discussion on each issue. https://github.com/LeiQingliang/silverpilot/issues?q=is%3Aissue",
   "vulnerability_report_process_status": "Met",

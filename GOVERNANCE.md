@@ -15,7 +15,9 @@ SilverPilot 当前采用单维护者治理，项目维护者为 [@LeiQingliang](
 
 作者在 PR 中写明风险、测试和未验证范围。评审人应查看实际差异，核对测试、权限边界、数据迁移和回退方式，在 GitHub 提交 **Approve** 或 **Request changes**。留言、自动扫描和 AI 建议均不能代替独立批准。
 
-目前只有一位拥有写权限的维护者，也是唯一代码所有者。维护者自己的 PR 需要先引入合格的共同维护者并更新责任范围，才能按常规流程通过评审。不得为满足计数使用同一人的其他账号或补造历史记录。管理员保留紧急处置权限。紧急合并应公开记录必要性、已完成的检查和后续复核安排，涉及未披露漏洞的细节留在私密安全通道。
+目前只有一位拥有写权限的维护者，也是唯一代码所有者。维护者自己的 PR 需要先引入合格的共同维护者并更新责任范围，才能按常规流程通过评审。不得为满足计数使用同一人的其他账号或补造历史记录。变更代码所有者时，以 [GitHub 对基准分支的判定](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)为准。在同一份 PR 中新添名字不能授权这次评审。
+
+管理员保留紧急处置权限。紧急合并应公开记录必要性、已完成的检查和后续复核安排，涉及未披露漏洞的细节留在私密安全通道。
 
 ## 发布与维护
 
@@ -27,4 +29,6 @@ SilverPilot 当前采用单维护者治理，项目维护者为 [@LeiQingliang](
 
 ## OpenSSF 自评
 
-[Scorecard](.github/workflows/scorecard.yml) 检查仓库实际规则和历史评审。[Best Practices](https://www.bestpractices.dev/en/criteria/0) 另有自评流程。[证据文件](.bestpractices.json)只提供可核查的建议答案，维护者须在官方站点复核后提交。未填写的项目需要额外证据或本人确认。徽章等级以官方项目页面为准。
+[Scorecard](.github/workflows/scorecard.yml) 检查主分支规则及近期合并记录。[SilverPilot 的 Best Practices 项目 #18736](https://www.bestpractices.dev/en/projects/18736/passing) 另行记录[自评标准](https://www.bestpractices.dev/en/criteria/0?details=true)的逐项证据。等级与进度以官方页面为准。
+
+[仓库内的建议答案](.bestpractices.json)对应所在版本的文件。合并后，先在 `main` 核对引用、检查最近的工作流结果，再更新官网。报告回复率须注明时间窗口和统计范围。没有样本时写明原因，不填虚构的比例。主力开发者的安全知识由本人对照[安全评审清单](docs/SECURITY.md#安全评审清单)核实。
