@@ -105,7 +105,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (!loginName.matches(USERNAME) || !validPassword(password, 6)) {
             return CommonResult.validateFailed("账号或密码格式不正确");
         }
-        User user = userMapper.findLoginCandidate(loginName, loginName.matches(PHONE_LOGIN));
+        return authenticate(loginName, password);
+    }
+
+    /** All accepted input shapes use one active-account lookup and one mandatory password check. */
+    private CommonResult<User> authenticate(String identifier, String password) {
+        User user = userMapper.selectActiveByIdentifier(identifier, identifier.matches(PHONE_LOGIN));
         // Always run the same encoder check for well-formed attempts, including absent or locked users.
         boolean matches = passwordMatches(password, user == null ? null : user.getPassword());
         CommonResult<User> result = new CommonResult<>();

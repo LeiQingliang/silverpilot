@@ -48,7 +48,7 @@ class AccountLifecycleTests {
             when(mapper.selectOne(any())).thenReturn(null);
             assertEquals(200, service.register(user).getCode());
             assertTrue(encoder.matches(value, user.getPassword()));
-            when(mapper.findLoginCandidate(user.getUsername(), false)).thenReturn(user);
+            when(mapper.selectActiveByIdentifier(user.getUsername(), false)).thenReturn(user);
             assertEquals(200, service.login(user.getUsername(), value).getCode());
             assertNotNull(user.getToken());
             assertNull(user.getPassword());
@@ -63,7 +63,7 @@ class AccountLifecycleTests {
         var loginService = new UserServiceImpl(mapper, jwt, checks);
         assertNotEquals(200, loginService.login("unknown", "valid-input").getCode());
         User locked = account(null);
-        when(mapper.findLoginCandidate(locked.getTelephone(), true)).thenReturn(locked);
+        when(mapper.selectActiveByIdentifier(locked.getTelephone(), true)).thenReturn(locked);
         assertNotEquals(200, loginService.login(locked.getTelephone(), "valid-input").getCode());
         verify(checks, times(2)).matches("valid-input", "timing-shield");
     }
@@ -83,6 +83,10 @@ class AccountLifecycleTests {
         user.setUsername("visitor");
         user.setAddress("a".repeat(256));
         assertNotEquals(200, service.register(user).getCode());
+        for (String invalid : new String[] {null, "", "   ", "abc", "x".repeat(33)}) {
+            assertNotEquals(200, service.login(invalid, "valid-format").getCode());
+        }
+        assertNotEquals(200, service.login("visitor", null).getCode());
         verifyNoInteractions(mapper);
     }
 
@@ -106,7 +110,7 @@ class AccountLifecycleTests {
         assertFalse(interceptor.preHandle(request, response, new Object()));
         assertEquals(401, response.getStatus());
         assertNotEquals(200, service.login(user.getUsername(), "changed-pass").getCode());
-        when(mapper.findLoginCandidate(user.getUsername(), false)).thenReturn(user);
+        when(mapper.selectActiveByIdentifier(user.getUsername(), false)).thenReturn(user);
         user.setRoleId(4);
         user.setPassword("plain-text-fixture");
         assertNotEquals(200, service.login(user.getUsername(), "plain-text-fixture").getCode());

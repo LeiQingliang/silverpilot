@@ -32,7 +32,7 @@ public interface UserMapper extends BaseMapper<User> {
     // Both identifiers must apply the same account state and session version predicates.
     @Select(LOGIN_FIELDS + ACTIVE_USERS
             + "((#{byPhone}=TRUE AND u.telephone=#{login}) OR (#{byPhone}=FALSE AND u.username=#{login}))")
-    User findLoginCandidate(@Param("login") String login, @Param("byPhone") boolean byPhone);
+    User selectActiveByIdentifier(@Param("login") String login, @Param("byPhone") boolean byPhone);
 
     @Select("SELECT u.id, u.roleId, COALESCE(s.session_version,0) AS sessionVersion"
             + ACTIVE_USERS + "u.id=#{id}")
