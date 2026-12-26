@@ -16,7 +16,12 @@
         </div>
       </template>
 
-      <el-form
+      <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon>
+        <el-button link type="primary" @click="init">重试</el-button>
+      </el-alert>
+      <el-form v-else
+        v-loading="loading"
+        :disabled="saving"
         ref="ruleFormRef"
         :model="ruleForm"
         :rules="rules"
@@ -58,11 +63,7 @@
           <!-- 右列：积分与联系信息（积分只读，电话地址可编辑） -->
           <el-col :xs="24" :sm="24" :md="12">
             <el-form-item label="我的积分" prop="point">
-              <el-input v-model="ruleForm.point" readonly class="readonly-input">
-                <template #append>
-                  <el-button link @click="goPointsMall">积分商城</el-button>
-                </template>
-              </el-input>
+              <el-input :model-value="ruleForm.point ?? '—'" readonly class="readonly-input" />
             </el-form-item>
             <el-form-item label="联系电话" prop="telephone">
               <el-input v-model="ruleForm.telephone" :readonly="readonly" />
@@ -73,9 +74,13 @@
           </el-col>
         </el-row>
 
-        <el-form-item class="form-actions">
-          <el-button type="primary" :icon="EditPen" @click="enableEditing">编辑</el-button>
-          <el-button type="success" :icon="Check" :disabled="readonly" @click="saveProfile">保存</el-button>
+        <el-alert v-if="ruleForm.readOnlyDemo" title="当前为只读演示账号，个人资料已隐藏。" type="info" :closable="false" show-icon />
+        <el-form-item v-else class="form-actions" label-width="0">
+          <el-button v-if="readonly" type="primary" :icon="EditPen" :disabled="loading" @click="readonly = false">编辑</el-button>
+          <template v-else>
+            <el-button @click="cancelEditing">取消</el-button>
+            <el-button type="success" :icon="Check" :loading="saving" @click="saveProfile">保存</el-button>
+          </template>
         </el-form-item>
       </el-form>
     </el-card>
@@ -87,98 +92,105 @@ import { reactive, ref, computed } from 'vue'
 import { ElNotification } from 'element-plus'
 import { UserFilled, EditPen, Check } from '@element-plus/icons-vue'
 import $axios from '../../../utils/axios'
+import { identityError, phoneRules, profileChanges } from '../../../utils/profile.js'
 
 const formSize = ref('default')
 const ruleFormRef = ref()
 const ruleForm = ref({})
 
-// 初始化用户数据
+const original = ref({})
+const readonly = ref(true)
+const saving = ref(false)
+const loading = ref(false)
+const loadError = ref('')
+const avatarUrl = ref('')
+const userInitial = computed(() => (ruleForm.value.name || ruleForm.value.username || '用户').charAt(0).toUpperCase())
+const cancelEditing = () => {
+  ruleForm.value = { ...original.value }
+  readonly.value = true
+  ruleFormRef.value?.clearValidate()
+}
+
 const init = async () => {
-  const userId = JSON.parse(sessionStorage.getItem('user'))?.id
-  if (!userId) return
-  const { data: res } = await $axios.get(`/user/selectById/${userId}`)
-  if (res.code === 200) {
-    ruleForm.value = res.result
-    ruleForm.value.sex = res.result.sex?.toString() || ''
+  if (loading.value) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    const userId = JSON.parse(sessionStorage.getItem('user'))?.id
+    if (!userId) {
+      loadError.value = '请重新登录后查看资料。'
+      return
+    }
+    const { data: res } = await $axios.get('/user/selectById/' + userId)
+    if (res.code !== 200 || !res.result) {
+      loadError.value = res.msg || '未能加载个人资料。'
+      return
+    }
+    original.value = { ...res.result, sex: res.result.sex?.toString() || '' }
+    cancelEditing()
+  } catch {
+    loadError.value = '未能加载个人资料，请稍后重试。'
+  } finally {
+    loading.value = false
   }
 }
 init()
 
-// 头像占位
-const avatarUrl = ref('')
-const userInitial = computed(() => {
-  const name = ruleForm.value.name || ruleForm.value.username || '用户'
-  return name.charAt(0).toUpperCase()
-})
-
-const readonly = ref(true)
-
-const enableEditing = () => {
-  readonly.value = false
-}
-
 const saveProfile = async () => {
-  const formEl = ruleFormRef.value
-  if (!formEl) return
+  if (readonly.value || saving.value || loading.value || !ruleFormRef.value || ruleForm.value.readOnlyDemo) return
+  saving.value = true
   try {
-    await formEl.validate()
+    if (!await ruleFormRef.value.validate().catch(() => false)) return
+    const payload = profileChanges(original.value, ruleForm.value)
+    if (Object.keys(payload).length === 1) {
+      cancelEditing()
+      return
+    }
+    const { data: res } = await $axios.post('/user/update', payload)
+    if (res.code !== 200) {
+      ElNotification({ title: '保存失败', message: res.msg || '请检查填写的内容。', type: 'error' })
+      return
+    }
+    original.value = { ...original.value, ...payload }
+    if (res.result) original.value.birthday = res.result
+    if (payload.name) {
+      const user = JSON.parse(sessionStorage.getItem('user'))
+      if (user?.id === payload.id) {
+        user.name = payload.name
+        sessionStorage.setItem('user', JSON.stringify(user))
+      }
+    }
+    cancelEditing()
+    ElNotification({ title: '保存成功', message: '个人资料已更新。', type: 'success' })
   } catch {
-    return
-  }
-
-  const payload = {
-    id: ruleForm.value.id,
-    name: ruleForm.value.name,
-    sex: ruleForm.value.sex,
-    birthday: ruleForm.value.birthday,
-    idNum: ruleForm.value.idNum,
-    telephone: ruleForm.value.telephone,
-    address: ruleForm.value.address
-  }
-  const { data: res } = await $axios.post('/user/update', payload)
-  if (res.code === 200) {
-    const user = JSON.parse(sessionStorage.getItem('user'))
-    user.name = payload.name
-    sessionStorage.setItem('user', JSON.stringify(user))
-    ElNotification({ title: '成功', message: '已保存修改！', type: 'success' })
-    readonly.value = true
-  } else {
-    ElNotification({ title: '失败', message: res.msg || '修改信息失败！', type: 'error' })
+    // Connection failures are reported by the client. Keep the draft available.
+  } finally {
+    saving.value = false
   }
 }
 
-// 表单校验规则
 const rules = reactive({
   name: [
-    { required: true, message: '请输入姓名', trigger: 'blur' }
+    { required: true, whitespace: true, message: '请输入姓名', trigger: 'blur' },
+    { max: 50, message: '姓名不能超过 50 个字符', trigger: 'blur' }
   ],
-  sex: [
-    { required: true, message: '请选择性别', trigger: 'change' }
-  ],
-  birthday: [
-    { required: true, message: '请选择出生日期', trigger: 'change' }
-  ],
-  idNum: [
-    { required: true, message: '请输入身份证号', trigger: 'blur' },
-    { pattern: /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/, message: '身份证号码格式不正确', trigger: 'blur' }
-  ],
-  telephone: [
-    { required: true, message: '请输入手机号', trigger: 'blur' },
-    { pattern: /^1[3456789]\d{9}$/, message: '手机号码格式不正确', trigger: 'blur' }
-  ],
-  address: [
-    { required: true, message: '请输入居住地址', trigger: 'blur' }
-  ]
+  sex: [{ required: true, message: '请选择性别', trigger: 'change' }],
+  birthday: [{
+    trigger: 'change',
+    validator(_rule, value, done) {
+      done(original.value.birthday && !value ? new Error('请选择出生日期') : undefined)
+    }
+  }],
+  idNum: [{
+    trigger: 'blur',
+    validator(_rule, value, done) {
+      const error = identityError(value, original.value.idNum)
+      done(error ? new Error(error) : undefined)
+    }
+  }],
+  telephone: phoneRules(() => original.value.telephone),
+  address: [{ max: 255, message: '居住地址不能超过 255 个字符', trigger: 'blur' }]
 })
-
-// 积分商城跳转
-const goPointsMall = () => {
-  ElNotification({
-    title: '提示',
-    message: '积分商城开发中',
-    type: 'info'
-  })
-}
 </script>
 
 <style scoped>
