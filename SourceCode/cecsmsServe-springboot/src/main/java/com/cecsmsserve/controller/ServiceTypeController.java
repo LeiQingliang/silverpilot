@@ -77,8 +77,18 @@ public class ServiceTypeController {
         if (error != null) {
             return CommonResult.validateFailed(error);
         }
-        if (service.getById(type.getId()) == null) {
+        ServiceType existing = service.getById(type.getId());
+        if (existing == null) {
             return CommonResult.notFound("服务分类不存在");
+        }
+        if (existing.getLeaderId() == null && type.getLeaderId() != null) {
+            var children = service.selectAllChildrenByFather(type.getId());
+            if (children == null || children.getCode() != 200 || children.getResult() == null) {
+                return CommonResult.failed("暂时无法确认子类别，请稍后重试");
+            }
+            if (!children.getResult().isEmpty()) {
+                return CommonResult.validateFailed("含子类别的服务分类不能设为下级");
+            }
         }
         return service.update(type);
     }
@@ -98,6 +108,9 @@ public class ServiceTypeController {
             return "服务分类状态无效";
         }
         if (type.getLeaderId() != null) {
+            if (requireId && type.getLeaderId().equals(type.getId())) {
+                return "服务分类不能将自己设为上级";
+            }
             ServiceType parent = service.getById(type.getLeaderId());
             if (parent == null || parent.getLeaderId() != null) {
                 return "上级服务分类不存在";

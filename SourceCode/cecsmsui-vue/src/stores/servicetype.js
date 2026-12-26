@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import $axios from '../utils/axios'
 import { ElMessage } from 'element-plus'
+import { serviceTypeDraft, serviceTypeRequest } from '../utils/serviceType.js'
 
 export const useServicetypeStore = defineStore('servicetype', {
     state: () => {
@@ -8,6 +9,7 @@ export const useServicetypeStore = defineStore('servicetype', {
             index: -1,
             dialogVisible: false,
             dialogTitle: '',
+            savingType: false,
             treeData: [],
             fatherType: [],//服务大类
             allType: [],//所有小类,
@@ -62,57 +64,20 @@ export const useServicetypeStore = defineStore('servicetype', {
             await Promise.all(fetchPromises);
         },
         //ServiceType:
-        async selectAllFather() {//查找所有大类
-            try {
-                const path = '/serviceType/selectAllFather'
-                const { data: res } = await $axios.get(path)
-                if (res.code === 200) {
-                    this.fatherType = res.result
-                } else {
-                    // 处理错误情况，比如抛出一个错误或设置一个错误状态
-                    console.error('Failed to load fatherType:', res);
-                }
-            } catch (error) {
-                // 处理网络错误或其他异常
-                console.error('An error occurred:', error);
-            }
-        },
-        async selectAllByFather(leaderId) {
-            const path = '/serviceType/selectAllChildrenByFather/' + leaderId
-            const { data: res } = await $axios.get(path)
-            if (res.code === 200) {
-                this.children = res.result
-                return res.result
-            }
-        },
-        async fetchChildrenForParents() {
-            // 假设 rawFatherTypes 已经被填充
-            if (this.fatherType.length === 0) {
-                return; // 如果没有父类数据，则直接返回
-            }
-            // 使用 Promise.all 并行处理多个请求
-            const fetchChildrenPromises = this.fatherType.map(async (father) => {
-                try {
-                    const children = await this.selectAllByFather(father.id);
-                    // 将子类别数组赋值给当前父类对象的 children 属性
-                    father.children = children;
-                    // 根据需要设置 hasChildren 属性
-                    father.hasChildren = children.length > 0;
-                } catch (error) {
-                    console.error(`Failed to fetch children for father with ID ${father.id}:`, error);
-                    // 如果需要，可以设置 father.children 为空数组或其他默认值
-                    father.children = [];
-                }
-            });
-            // 等待所有子类别请求完成
-            await Promise.all(fetchChildrenPromises);
-            // 当所有子类别都被获取后，构建完整的树形结构
-            this.treeData = this.fatherType;
+        async loadTypeTree() {
+            const { data } = await $axios.get('/serviceType/selectAllFather')
+            if (data.code !== 200 || !Array.isArray(data.result)) throw new Error('服务类别加载失败')
+            const rows = await Promise.all(data.result.map(async parent => {
+                const { data: response } = await $axios.get('/serviceType/selectAllChildrenByFather/' + parent.id)
+                if (response.code !== 200 || !Array.isArray(response.result)) throw new Error('服务子类别加载失败')
+                return { ...parent, children: response.result, hasChildren: response.result.length > 0 }
+            }))
+            this.treeData = rows
         },
         async selectAllChildren() {//所有小类
             const path = '/serviceType/selectAllChildren'
             const { data: res } = await $axios.get(path)
-            if (res == 200) {
+            if (res.code === 200) {
                 this.allType = res.result
             }
         },
@@ -167,63 +132,50 @@ export const useServicetypeStore = defineStore('servicetype', {
             this.index = index
             this.dialogVisible = true
             this.dialogTitle = '编辑服务父类别'
-            this.formdata = JSON.parse(JSON.stringify(row))
+            this.formdata = serviceTypeDraft(row)
         },
         pre4EditChildren(index, row) {
             this.index = index
             this.dialogVisible = true
             this.dialogTitle = '编辑服务子类别'
-            this.formdata = JSON.parse(JSON.stringify(row))
-        },
-        async editType() {
-            const path = '/serviceType/update'
-            const { data: res } = await $axios.post(path, this.formdata)
-            if (res.code === 200) {
-                this.dialogVisible = false
-                ElMessage({
-                    message: '修改成功！',
-                    type: 'success',
-                })
-                window.location.reload();
-
-            } else {
-                this.dialogVisible = false
-                ElMessage.error(res.msg)
-            }
+            this.formdata = serviceTypeDraft(row)
         },
         pre4Add() {
             this.index = -1
             this.dialogVisible = true
             this.dialogTitle = '新增服务父类别'
-            this.formdata = { id: -1 }
+            this.formdata = serviceTypeDraft()
         },
         pre4AddChildren(index, row) {
             this.index = index
             this.dialogVisible = true
             this.dialogTitle = '新增服务子类别'
-            this.formdata.leaderId = row.id
+            this.formdata = serviceTypeDraft(null, row.id)
         },
-        async addType() {
-            const path = '/serviceType/insert'
-            const { data: res } = await $axios.put(path, this.formdata)
-            if (res.code === 200) {
+        async save() {
+            if (this.savingType) return
+            this.savingType = true
+            try {
+                const { creating, data } = serviceTypeRequest(this.formdata)
+                const { data: response } = creating
+                    ? await $axios.put('/serviceType/insert', data)
+                    : await $axios.post('/serviceType/update', data)
+                if (response.code !== 200) {
+                    ElMessage.error(response.msg || '保存失败，请检查输入')
+                    return
+                }
                 this.dialogVisible = false
-                ElMessage({
-                    message: '添加成功！',
-                    type: 'success',
-                })
-                window.location.reload();
-
-            } else {
-                this.dialogVisible = false
-                ElMessage.error(res.msg)
-            }
-        },
-        save() {
-            if (this.formdata.id == -1) {
-                this.addType()
-            } else {
-                this.editType()
+                this.formdata = {}
+                ElMessage.success(creating ? '添加成功' : '修改成功')
+                try {
+                    await this.loadTypeTree()
+                } catch {
+                    ElMessage.warning('保存成功，列表未刷新，请重新加载页面')
+                }
+            } catch (error) {
+                ElMessage.error(error.isAxiosError ? '保存服务类别失败，请稍后重试' : error.message)
+            } finally {
+                this.savingType = false
             }
         }
     }
