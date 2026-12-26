@@ -99,6 +99,33 @@ SQL
     [ "$actual" = '18:16:1:1' ] || { echo 'Seed account lock/hash contract failed.' >&2; return 1; }
 }
 
+# Manual rehearsal only. Recreate the previous engines in this randomly
+# named, disposable Compose project. No Railway account or live data is used.
+if [[ "${SILVERPILOT_REHEARSE_UPGRADE:-0}" == 1 ]]; then
+    previous=491e72ee2c00c70f7eef2451843f6acb55433839
+    previous_dir="$smoke_tmp/previous"
+    mkdir -p "$previous_dir"
+    git archive "$previous" database/a_old.sql redis/docker-entrypoint.sh \
+        deploy/railway/{compose.smoke.yaml,mysql.Dockerfile,mysql.Dockerfile.dockerignore,mysql-entrypoint.sh,mysql-init-accounts.sh,redis.Dockerfile,redis.Dockerfile.dockerignore,redis-entrypoint.sh} \
+        | tar -xf - -C "$previous_dir"
+    old_dc() {
+        docker compose --project-name "$smoke_project" --env-file "$smoke_env" \
+            -f "$previous_dir/deploy/railway/compose.smoke.yaml" "$@"
+    }
+    echo 'Rehearsing upgrades of synthetic MySQL 9.7.2 and Redis 8.2.9 volumes.'
+    old_dc build mysql redis > "$smoke_tmp/build.log" 2>&1
+    old_dc up --detach --no-build --wait --wait-timeout 300 mysql redis >> "$smoke_tmp/operations.log" 2>&1
+    expect_seed_accounts
+    sql <<'SQL' > "$smoke_tmp/pre-upgrade.tsv"
+SELECT id, username, password FROM `user` ORDER BY id;
+SQL
+    [ "$(printf 'SELECT VERSION();\n' | sql)" = 9.7.2 ]
+    [ "$(printf "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='a_old' AND table_name='account_state';\n" | sql)" = 0 ]
+    old_dc exec -T redis sh -c 'redis-server --version' | grep -q 'v=8\.2\.9 '
+    old_dc exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --raw set silverpilot:ci:old-volume alive' | grep -qx OK
+    old_dc down --timeout 30 >> "$smoke_tmp/operations.log" 2>&1
+fi
+
 echo 'Building the four Railway deployment images.'
 dc config --quiet
 dc build > "$smoke_tmp/build.log" 2>&1
@@ -114,6 +141,30 @@ python3 deploy/railway/edge-smoke.py --docker-image "$edge_image"
 echo 'Starting the isolated stack and checking dependency health.'
 dc up --detach --no-build --wait --wait-timeout 300 >> "$smoke_tmp/operations.log" 2>&1
 expect_seed_accounts
+if [[ "${SILVERPILOT_REHEARSE_UPGRADE:-0}" == 1 ]]; then
+    sql <<'SQL' > "$smoke_tmp/post-upgrade.tsv"
+SELECT id, username, password FROM `user` ORDER BY id;
+SQL
+    cmp --silent "$smoke_tmp/pre-upgrade.tsv" "$smoke_tmp/post-upgrade.tsv"
+    dc exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --raw get silverpilot:ci:old-volume' | grep -qx alive
+    echo 'PASS: old MySQL account rows and Redis AOF probe preserved across engine upgrades.'
+fi
+mysql_version=$(printf 'SELECT VERSION();\n' | sql)
+redis_version=$(dc exec -T redis redis-server --version)
+nginx_version=$(dc exec -T frontend nginx -v 2>&1)
+java_version=$(dc exec -T backend java -version 2>&1)
+python3 - "$mysql_version" "$redis_version" "$nginx_version" "$java_version" <<'PY'
+import json
+from pathlib import Path
+import sys
+pins = json.loads(Path("runtime-versions.json").read_text())
+mysql, redis, nginx, java = sys.argv[1:]
+print("Container versions:", mysql, redis.split()[2], nginx, java.splitlines()[0])
+assert mysql.split("-")[0] == pins["mysql"]["version"]
+assert f'v={pins["redis"]["version"]}' in redis.split()
+assert nginx.endswith("nginx/" + pins["nginx"])
+assert pins["java"]["hostRelease"] in java
+PY
 initial_user_count=$(printf 'SELECT COUNT(*) FROM `user`;\n' | sql)
 [ "$initial_user_count" = 18 ]
 

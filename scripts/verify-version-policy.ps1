@@ -3,7 +3,8 @@ param(
     [ValidateSet('Local', 'Docker')]
     [string]$Mode,
     [switch]$SkipLocalHostChecks,
-    [switch]$RuntimeOnly
+    [switch]$RuntimeOnly,
+    [switch]$RepositoryOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -165,6 +166,9 @@ $baselineVersions = @(
 foreach ($value in $baselineVersions) { Assert-StableVersion 'runtime-versions.json' $value }
 $alpineBranch = [version][string]$policy.alpine
 
+if ($RepositoryOnly -and -not $RuntimeOnly) {
+    throw 'RepositoryOnly is an offline content check and must be used with RuntimeOnly.'
+}
 if (-not $RuntimeOnly) {
 Write-Host '[INFO] Checking official stable/LTS release channels. This explicit maintenance audit never installs or upgrades global software.' -ForegroundColor Cyan
 
@@ -179,12 +183,13 @@ Assert-StableVersion 'Eclipse Temurin Java release' $latestJavaRelease
 Assert-Equal 'Java 25 LTS release' "jdk-$($policy.java.hostRelease)" $latestJavaRelease 'Update the host JDK and runtime-versions.json only after compatibility tests pass.'
 
 $nodeIndex = @(Get-OfficialJson 'Node.js release index' 'https://nodejs.org/dist/index.json')
+$nodeMajor = ([version][string]$policy.node).Major
 $latestLtsNodeRow = $nodeIndex | Where-Object {
-    $_.lts -and [string]$_.version -match '^v\d+\.\d+\.\d+$'
+    $_.lts -and [string]$_.version -match "^v$nodeMajor\.\d+\.\d+$"
 } | Select-Object -First 1
 if ($null -eq $latestLtsNodeRow) { throw 'Node.js did not return a stable LTS release.' }
 $latestNode = ([string]$latestLtsNodeRow.version).TrimStart('v')
-Assert-Equal 'Node.js LTS' ([string]$policy.node) $latestNode 'Install the latest LTS, update the lock policy, and rerun frontend tests.'
+Assert-Equal 'Node.js LTS' ([string]$policy.node) $latestNode 'Update the supported LTS line to its latest patch and rerun frontend tests.'
 
 $latestNpm = [string](Get-OfficialJson 'npm latest package' 'https://registry.npmjs.org/npm/latest').version
 Assert-StableVersion 'npm latest package' $latestNpm
@@ -231,7 +236,7 @@ if ($mysqlPolicy -notmatch '9\.7' -or $mysqlPolicy -notmatch '(?i)Long-Term Supp
     throw 'Oracle documentation no longer confirms the selected MySQL 9.7 LTS line.'
 }
 $mysqlTags = @(Get-DockerHubTags 'mysql' "$($policy.mysql.ltsLine).")
-$latestMysql = Get-LatestStableVersion $mysqlTags "^$([regex]::Escape([string]$policy.mysql.ltsLine))\.\d+$" 'MySQL Docker Official Image'
+$latestMysql = Get-LatestStableVersion $mysqlTags "^$([regex]::Escape([string]$policy.mysql.ltsLine))\.\d+(?:\.\d+)?$" 'MySQL Docker Official Image'
 Assert-Equal 'MySQL LTS patch' ([string]$policy.mysql.version) $latestMysql 'Review the LTS patch upgrade and preserve existing named-volume data.'
 
 $redisPolicy = Get-OfficialText 'Redis version management' 'https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/'
@@ -319,7 +324,7 @@ if ($frontendDockerfile -notmatch "FROM node:$([regex]::Escape([string]$policy.n
 }
 if ($mysqlDockerfile -notmatch "FROM golang:$([regex]::Escape([string]$policy.go.docker))-alpine$([regex]::Escape($alpineLine))@$([regex]::Escape([string]$digests.golang)) AS gosu-builder" -or
     $mysqlDockerfile -notmatch "FROM mysql:$([regex]::Escape([string]$policy.mysql.version))@$([regex]::Escape([string]$digests.mysql)) AS prepared" -or
-    $mysqlDockerfile -notmatch 'microdnf upgrade -y curl-7\.76\.1-40\.el9_8\.5 libcurl-7\.76\.1-40\.el9_8\.5') {
+    $mysqlDockerfile -notmatch 'microdnf upgrade -y curl-7\.76\.1-44\.el9_9\.1 libcurl-7\.76\.1-44\.el9_9\.1\s') {
     throw 'Database Dockerfile does not pin the approved Go/Alpine/MySQL LTS artifacts and reviewed Oracle security update.'
 }
 if ($redisDockerfile -notmatch "ARG REDIS_VERSION=$([regex]::Escape([string]$policy.redis.version))" -or
@@ -330,6 +335,25 @@ if ($redisDockerfile -notmatch "ARG REDIS_VERSION=$([regex]::Escape([string]$pol
 if ($compose -notmatch "silverpilot-mysql:$([regex]::Escape([string]$policy.mysql.version))" -or
     $compose -notmatch "silverpilot-redis:$([regex]::Escape([string]$policy.redis.version))") {
     throw 'compose.yaml image tags drift from runtime-versions.json.'
+}
+
+# Railway uses separate Dockerfiles with repository-root build contexts.
+# Compare only base references and checked download inputs, never source paths.
+$localImages = @{ backend = $backendDockerfile; frontend = $frontendDockerfile; mysql = $mysqlDockerfile; redis = $redisDockerfile }
+$inputPattern = '(?m)^(?:FROM\s+\S+|ARG REDIS_(?:VERSION|DOWNLOAD_SHA)=\S+|ADD --checksum=\S+ \S+)'
+foreach ($name in $localImages.Keys) {
+    $railwayFile = Join-Path $projectRoot "deploy\railway\$name.Dockerfile"
+    $railwayText = Get-Content -LiteralPath $railwayFile -Raw
+    if ($name -eq 'mysql' -and $railwayText -notmatch 'microdnf upgrade -y curl-7\.76\.1-44\.el9_9\.1 libcurl-7\.76\.1-44\.el9_9\.1\s') {
+        throw 'The MySQL image must install the same reviewed Oracle packages on Railway.'
+    }
+    $localInputs = @([regex]::Matches($localImages[$name], $inputPattern) | ForEach-Object { $_.Value })
+    $railwayInputs = @([regex]::Matches($railwayText, $inputPattern) | ForEach-Object { $_.Value })
+    Assert-Equal "$name base images and download checksums" ($localInputs -join '|') ($railwayInputs -join '|') 'Update local and Railway Dockerfiles together.'
+}
+if ($RepositoryOnly) {
+    Write-Host '[PASS] Local and Railway build inputs match the repository pins. Host and daemon checks were not requested.' -ForegroundColor Green
+    return
 }
 
 $dockerVersions = @(& docker version --format '{{.Client.Version}}|{{.Server.Version}}' 2>$null)

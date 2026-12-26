@@ -1,8 +1,8 @@
-FROM golang:1.27.0-alpine3.24@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc AS gosu-builder
+FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS gosu-builder
 ARG GOSU_VERSION=1.19
 RUN CGO_ENABLED=0 go install github.com/tianon/gosu@${GOSU_VERSION}
 
-FROM mysql:9.7.2@sha256:257388edf9c84dbc04c763625446d5f3fa6ed60d1b0873bc552c614ba0a7ab4e AS prepared
+FROM mysql:9.7.4.1@sha256:5f4a2cb7e07ec00c119d129fea05b4f6013017ff1967eec9754c33dbb076be96 AS prepared
 
 # Upgrade the curl runtime from the supported Oracle Linux repository before
 # flattening the image so newly fixed transport CVEs do not remain in the
@@ -11,7 +11,7 @@ FROM mysql:9.7.2@sha256:257388edf9c84dbc04c763625446d5f3fa6ed60d1b0873bc552c614b
 # server, initialization entrypoint, healthcheck, or this application's SQL
 # workflow. Removing it cuts the runtime attack surface while retaining
 # mysqld, mysql, mysqladmin and mysqldump from server-minimal.
-RUN microdnf upgrade -y curl-7.76.1-40.el9_8.5 libcurl-7.76.1-40.el9_8.5 \
+RUN microdnf upgrade -y curl-7.76.1-44.el9_9.1 libcurl-7.76.1-44.el9_9.1 \
     && microdnf remove -y mysql-shell \
     && microdnf clean all \
     && rm -rf /var/cache/dnf /usr/local/bin/gosu
@@ -27,7 +27,7 @@ COPY --from=prepared / /
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     GOSU_VERSION=1.19 \
     MYSQL_MAJOR=9.7 \
-    MYSQL_VERSION=9.7.2-1.el9
+    MYSQL_VERSION=9.7.4.1-1.el9
 VOLUME ["/var/lib/mysql"]
 EXPOSE 3306 33060
 ENTRYPOINT ["docker-entrypoint.sh"]

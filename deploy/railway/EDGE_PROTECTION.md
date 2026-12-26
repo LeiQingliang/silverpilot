@@ -25,6 +25,10 @@ AI 请求体最多 64 KiB，其他 API 256 KiB，上传 10 MiB。当前公开部
 
 ## 验证
 
+公网入口为配置的域名统一发送一条 `Strict-Transport-Security`，保持后端原有的一年有效期及子域策略。静态资源、接口和错误页均适用，回环地址和 Railway 健康检查主机不启用。在换用自有域名前，确认其所有子域均支持 HTTPS。
+
+隔离测试同时核对 429 状态、重试时间、具体限流区和连接拒绝记录。Nginx 可以先完成响应再追加日志，检查会等待完整日志行，最多 2 秒。不会重发被拒绝的请求，也不会放宽拒绝条件。
+
 - `python3 deploy/railway/edge-smoke.py --nginx /absolute/path/to/nginx`：真实 Nginx、本机临时 HTTP stub，无数据库或模型调用。
 - `python3 deploy/railway/edge-smoke.py --docker-image sha256:...`：Linux CI 使用已构建前端镜像的同一 Nginx；临时容器只连接本机 stub。
 - `smoke.sh` 自动运行上述镜像测试，再对隔离 Compose 做少量协议检查。`--base-url` 拒绝公网、域名、HTTPS、用户信息和非 loopback 目标；不用于生产压测。

@@ -1,7 +1,7 @@
-ARG REDIS_VERSION=8.2.9
-ARG REDIS_DOWNLOAD_SHA=531b314e5557ad76d941f605b3e3162ac61dc141f37c407e1f91fcfe17ea8c30
+ARG REDIS_VERSION=8.2.13
+ARG REDIS_DOWNLOAD_SHA=34b9e449ed87a2ff452ad703a52823248a2b5d14c4652d401d99a71e5f42dacf
 
-FROM alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS builder
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS builder
 ARG REDIS_VERSION
 ARG REDIS_DOWNLOAD_SHA
 
@@ -13,7 +13,7 @@ RUN wget -O /tmp/redis.tar.gz "https://download.redis.io/releases/redis-${REDIS_
     && make -C /usr/src/redis -j"$(getconf _NPROCESSORS_ONLN)" BUILD_TLS=yes MALLOC=libc \
     && make -C /usr/src/redis install PREFIX=/opt/redis BUILD_TLS=yes MALLOC=libc
 
-FROM alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS runtime
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 ARG REDIS_VERSION
 ARG REDIS_DOWNLOAD_SHA
 

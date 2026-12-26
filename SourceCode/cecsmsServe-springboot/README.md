@@ -40,7 +40,7 @@
 
 完整的数据库、后端和前端启动顺序见[项目根 README](../../README.md)。
 
-本地开发严格分离：IDEA 是 Spring Boot/Java 进程的唯一启动者，VSCode 是 Vue/Vite 进程的唯一启动者。项目根 Local 入口只准备 Docker Redis 8.2.9 Extended 和外置 `host` 配置，不会创建 Java 或 Vite 进程。
+本地开发严格分离：IDEA 是 Spring Boot/Java 进程的唯一启动者，VSCode 是 Vue/Vite 进程的唯一启动者。项目根 Local 入口只准备 Docker Redis 8.2.13 Extended 和外置 `host` 配置，不会创建 Java 或 Vite 进程。
 
 ## IDEA 启动
 

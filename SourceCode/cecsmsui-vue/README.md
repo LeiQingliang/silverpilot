@@ -21,7 +21,7 @@
 
 ## 环境
 
-- Node.js 24.19.0 LTS（`package.json` 只允许 Node 24 LTS 线）
+- Node.js 24.24.0 LTS（`package.json` 只允许 Node 24 LTS 线）
 - npm 12.0.2（允许同一 12.x stable 线）
 - VSCode 插件：Vue - Official（项目已提供推荐）
 

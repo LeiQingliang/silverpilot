@@ -65,7 +65,7 @@ database/a_old.sql → a_old
 
 后端的 `src/main/resources/schema.sql` 负责幂等创建四张 Agent/运营表，旧数据库会在启动时获得两个空的反馈表；`AgentSchemaMigration` 通过 JDBC metadata 升级旧 `agent_run` 列，避免依赖特定版本的 `ADD COLUMN IF NOT EXISTS` 方言。其余 19 张业务表仍由本目录的种子/正式迁移负责，应用启动不会静默重建它们。
 
-`database/Dockerfile` 基于官方 MySQL 9.7.2 LTS，移除服务端运行和初始化均不需要的 `mysql-shell`，以 Go 1.27.0 重编译入口降权所需的 `gosu`，再复制最终文件系统以避免已删除组件残留在镜像层中。`mysqld`、`mysql`、`mysqladmin`、`mysqldump` 与官方 entrypoint 契约均保留。
+`database/Dockerfile` 基于官方 MySQL 9.7.4.1 LTS，移除服务端运行和初始化均不需要的 `mysql-shell`，以 Go 1.27.5 重编译入口降权所需的 `gosu`，再复制最终文件系统以避免已删除组件残留在镜像层中。`mysqld`、`mysql`、`mysqladmin`、`mysqldump` 与官方 entrypoint 契约均保留。
 
 从旧 LTS 升级时必须先备份并做隔离恢复验证。2026-08-18 执行的 8.4.11 → 9.7.2 升级保留了命名卷，升级前备份已在临时 schema 成功恢复 22 张表与 18 个演示用户；其中现有卷额外保留了完整性修复产生的隔离表，当时全新 `a_old.sql` 的可移植契约为 21 张表；当前版本在此基础上新增两张运营反馈表。本地 `backups/` 被 Git 忽略。不要把数据库备份、密码或真实数据提交到仓库；时间点证据见[验证报告](../docs/VALIDATION_REPORT.md)。
 

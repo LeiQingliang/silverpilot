@@ -120,7 +120,9 @@ foreach ($property in $digestProperties) {
     }
 }
 
-$dockerfiles = Get-ChildItem -LiteralPath $projectRoot -Filter 'Dockerfile' -File -Recurse
+& (Join-Path $PSScriptRoot 'verify-version-policy.ps1') -Mode Docker -RuntimeOnly -RepositoryOnly
+$dockerfiles = @(Get-ChildItem -LiteralPath $projectRoot -Filter 'Dockerfile' -File -Recurse)
+$dockerfiles += @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'deploy\railway') -Filter '*.Dockerfile' -File)
 $unpinnedImages = New-Object System.Collections.Generic.List[string]
 foreach ($dockerfile in $dockerfiles) {
     $content = Get-Content -LiteralPath $dockerfile.FullName
@@ -178,11 +180,6 @@ foreach ($scaWorkflowRelativePath in @('.github\workflows\ci.yml', '.github\work
             throw "$scaWorkflowRelativePath is missing the pinned persistent Java SCA contract '$requiredScaToken'."
         }
     }
-}
-
-$mysqlDockerfile = Get-Content -LiteralPath (Join-Path $projectRoot 'database\Dockerfile') -Raw
-if ($mysqlDockerfile -notmatch 'microdnf upgrade -y curl-7\.76\.1-40\.el9_8\.5 libcurl-7\.76\.1-40\.el9_8\.5') {
-    throw 'The MySQL derivative image must apply the reviewed Oracle curl/libcurl security update before flattening.'
 }
 
 Write-Host "[PASS] Release contract ${releaseTag}: version metadata, notes, workflows, changelog, citation and supply-chain digests are consistent." -ForegroundColor Green

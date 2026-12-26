@@ -1,6 +1,6 @@
 # Railway 后端服务
 
-本目录的 `backend.Dockerfile` 从**仓库根目录**构建，保留原后端的 Temurin 25.0.3+9、Maven wrapper、依赖和有界构建重试。它把审核知识目录及仓库 `image/file/video` 打包进镜像，Java 进程不能修改这些素材。新增上传必须写入独立的 `/app/uploads` 持久卷。
+本目录的 `backend.Dockerfile` 从**仓库根目录**构建，保留原后端的 Temurin 25.0.5+8、Maven wrapper、依赖和有界构建重试。它把审核知识目录及仓库 `image/file/video` 打包进镜像，Java 进程不能修改这些素材。新增上传必须写入独立的 `/app/uploads` 持久卷。
 
 这是部署适配文件；文件存在、静态检查通过或镜像构建成功都不代表公网部署已完成。后端、MySQL、Redis 只走项目私网；只为前端服务创建公开 HTTPS 域名。
 

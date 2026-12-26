@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM eclipse-temurin:25.0.3_9-jdk-resolute@sha256:76b2c606540ac8de355f28f5a3979071456a13a531989d93ace4a2d995785ff1 AS build
+FROM eclipse-temurin:25.0.5_8-jdk-resolute@sha256:1ba05eab8e59bad9cbc9c6294b5c4a1d71150cfd00a5cdf04e67bb36a0a10916 AS build
 WORKDIR /workspace
 COPY .mvn .mvn
 COPY mvnw mvnw.cmd pom.xml ./
@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/root/.m2/repository,sharing=locked \
          attempt=$((attempt + 1)); \
        done
 
-FROM eclipse-temurin:25.0.3_9-jre-resolute@sha256:9492fc3850879f8b2a29a3eaf2005f591698f0f6c0427d812e342df8adde95aa AS runtime-rootfs
+FROM eclipse-temurin:25.0.5_8-jre-resolute@sha256:480ef64e4540d45b0301e8afb7873bd3fa61ce93c5f66273eb569420718f38e2 AS runtime-rootfs
 RUN rm -f /usr/bin/pebble \
     && apt-get update \
     && apt-get install -y --no-install-recommends curl \
@@ -32,7 +32,7 @@ RUN mkdir -p /app/logs /app/uploads /app/knowledge-base \
 FROM scratch AS runtime
 COPY --from=runtime-rootfs / /
 ENV JAVA_HOME=/opt/java/openjdk \
-    JAVA_VERSION=jdk-25.0.3+9 \
+    JAVA_VERSION=jdk-25.0.5+8 \
     LANG=en_US.UTF-8 \
     LANGUAGE=en_US:en \
     LC_ALL=en_US.UTF-8 \

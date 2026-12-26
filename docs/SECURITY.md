@@ -73,9 +73,9 @@ HTTPS 请求额外设置 HSTS；登录、Agent 和 MCP 响应设置 `Cache-Contr
 - Redis 启用密码与 AOF；数据库和上传使用命名卷；
 - 后端/前端运行阶段使用非 root 用户；
 - 后端在 Ubuntu 26.04 LTS 根文件系统中移除未使用且存在已修复 CVE 的 Pebble helper，再压平最终运行层，避免被删除内容残留在历史层；
-- Nginx 使用固定的 `1.30.4-alpine3.24-slim` stable 版本，减少运行包；
-- MySQL 基于官方 `9.7.2` LTS，移除未使用的 `mysql-shell`，并用 Go 1.27.0 重编译仅用于降权的 `gosu`，最终镜像压平并保留官方 entrypoint 契约；
-- Redis 8.2.9 Extended 使用官方源码 SHA-256 校验构建，最终层固定 Alpine 3.24.1 并升级安全修复；入口脚本只修正 `/data` 权限，随后以 UID 999 启动 Redis；
+- Nginx 使用固定的 `1.30.9-alpine3.24-slim` stable 版本，减少运行包；
+- MySQL 基于官方 `9.7.4.1` LTS，移除未使用的 `mysql-shell`，并用 Go 1.27.5 重编译仅用于降权的 `gosu`，最终镜像压平并保留官方 entrypoint 契约；
+- Redis 8.2.13 Extended 使用官方源码 SHA-256 校验构建，最终层固定 Alpine 3.24.4 并升级安全修复；入口脚本只修正 `/data` 权限，随后以 UID 999 启动 Redis；
 - Compose 不包含真实密钥，变量由被忽略的 `.env.docker` 注入；
 - 健康检查和 `depends_on.condition=service_healthy` 约束启动顺序。
 
@@ -91,8 +91,8 @@ npm audit --json
 
 docker scout cves --only-severity critical,high silverpilot-backend:latest
 docker scout cves --only-severity critical,high silverpilot-frontend:latest
-docker scout cves --only-severity critical,high silverpilot-mysql:9.7.2
-docker scout cves --only-severity critical,high silverpilot-redis:8.2.9
+docker scout cves --only-severity critical,high silverpilot-mysql:9.7.4.1
+docker scout cves --only-severity critical,high silverpilot-redis:8.2.13
 ```
 
 Java SCA 使用 `scripts/invoke-dependency-check.ps1` 分离有界镜像更新与强制离线扫描；缓存必须通过时间、版本和 SHA-256 验证。更新超时且没有 168 小时内的已验证缓存时必须失败，不能写成通过。完整设计与维护规则见 [Java 依赖漏洞扫描](JAVA_DEPENDENCY_CHECK.md)。

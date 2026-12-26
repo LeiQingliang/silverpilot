@@ -33,7 +33,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
 
       - name: Build and exercise the isolated deployment
         shell: bash
+        env:
+          SILVERPILOT_REHEARSE_UPGRADE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: bash deploy/railway/smoke.sh
