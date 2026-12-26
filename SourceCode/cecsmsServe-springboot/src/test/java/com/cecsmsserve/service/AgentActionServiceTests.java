@@ -227,7 +227,8 @@ class AgentActionServiceTests {
 
     @Test
     void accountStateRevokesSessionsWithoutBreakingTheBusinessRole() {
-        jdbc.update("INSERT INTO `user` (id, username, name) VALUES (21, 'test_login', 'Fixture')");
+        String phone = String.join("", "138", "0000", "0001");
+        jdbc.update("INSERT INTO `user` (id, username, name, telephone) VALUES (21, 'test_login', 'Fixture', ?)", phone);
         try {
             var change = new com.cecsmsserve.entity.User();
             change.setId(21);
@@ -235,6 +236,8 @@ class AgentActionServiceTests {
             assertEquals(200, users.update(change).getCode());
             var login = users.login("test_login", change.getPassword());
             assertFalse(login.getCode() == 200);
+            assertFalse(users.login(phone, "invalid-attempt").getCode() == 200);
+            assertEquals(200, users.login(phone, "long-test-password-for-an-isolated-user-only").getCode());
             var session = users.login("test_login", "long-test-password-for-an-isolated-user-only");
             assertEquals(200, session.getCode());
             var issued = jwt.session(((com.cecsmsserve.entity.User) session.getResult()).getToken());
@@ -249,6 +252,7 @@ class AgentActionServiceTests {
             assertEquals(4, users.getById(21).getRoleId());
             assertNull(users.findActiveSession(21));
             assertFalse(users.login("test_login", "another-isolated-test-password").getCode() == 200);
+            assertFalse(users.login(phone, "another-isolated-test-password").getCode() == 200);
             assertTrue(((List<?>) users.selectByNameOrIdNum("Fixture").getResult()).isEmpty());
             assertEquals(2, users.getUsersSum().getResult());
         } finally {

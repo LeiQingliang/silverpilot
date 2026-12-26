@@ -37,11 +37,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     private final UserMapper userMapper;
     private final JWTUtil jwtUtil;
     private final PasswordEncoder passwordEncoder;
+    private final String maskedPasswordHash;
 
     public UserServiceImpl(UserMapper userMapper, JWTUtil jwtUtil, PasswordEncoder passwordEncoder) {
         this.userMapper = userMapper;
         this.jwtUtil = jwtUtil;
         this.passwordEncoder = passwordEncoder;
+        this.maskedPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
 
     @Override
@@ -103,10 +105,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (!loginName.matches(USERNAME) || !validPassword(password, 6)) {
             return CommonResult.validateFailed("账号或密码格式不正确");
         }
-        User user = loginName.matches(PHONE_LOGIN)
-                ? userMapper.findByPhone(loginName) : userMapper.findByLoginName(loginName);
+        User user = userMapper.findLoginCandidate(loginName, loginName.matches(PHONE_LOGIN));
+        // Always run the same encoder check for well-formed attempts, including absent or locked users.
+        boolean matches = passwordMatches(password, user == null ? null : user.getPassword());
         CommonResult<User> result = new CommonResult<>();
-        if (user == null || !user.hasActiveRole() || !passwordMatches(password, user.getPassword())) {
+        if (!matches || user == null || !user.hasActiveRole()) {
             result.setNotFound();
             return result;
         }
@@ -309,10 +312,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     }
 
     private boolean passwordMatches(String rawPassword, String storedPassword) {
-        // Legacy rows are migrated once at startup. A locked or unencoded row cannot sign in.
-        return storedPassword != null && validPassword(rawPassword, 6)
-                && storedPassword.matches("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$")
-                && passwordEncoder.matches(rawPassword, storedPassword);
+        // Unencoded rows are never valid. The substitute hash can only pad the failed lookup.
+        boolean encoded = storedPassword != null
+                && storedPassword.matches("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$");
+        boolean verified = passwordEncoder.matches(rawPassword, encoded ? storedPassword : maskedPasswordHash);
+        return encoded && verified;
     }
 
     private boolean validUsername(String name) {

@@ -48,11 +48,24 @@ class AccountLifecycleTests {
             when(mapper.selectOne(any())).thenReturn(null);
             assertEquals(200, service.register(user).getCode());
             assertTrue(encoder.matches(value, user.getPassword()));
-            when(mapper.findByLoginName(user.getUsername())).thenReturn(user);
+            when(mapper.findLoginCandidate(user.getUsername(), false)).thenReturn(user);
             assertEquals(200, service.login(user.getUsername(), value).getCode());
             assertNotNull(user.getToken());
             assertNull(user.getPassword());
         }
+    }
+
+    @Test
+    void unknownAndUnusableAccountsStillRunPasswordCheckButNeverAuthenticate() {
+        var checks = mock(org.springframework.security.crypto.password.PasswordEncoder.class);
+        when(checks.encode(any())).thenReturn("timing-shield");
+        when(checks.matches(any(), any())).thenReturn(true);
+        var loginService = new UserServiceImpl(mapper, jwt, checks);
+        assertNotEquals(200, loginService.login("unknown", "valid-input").getCode());
+        User locked = account(null);
+        when(mapper.findLoginCandidate(locked.getTelephone(), true)).thenReturn(locked);
+        assertNotEquals(200, loginService.login(locked.getTelephone(), "valid-input").getCode());
+        verify(checks, times(2)).matches("valid-input", "timing-shield");
     }
 
     @Test
@@ -93,7 +106,7 @@ class AccountLifecycleTests {
         assertFalse(interceptor.preHandle(request, response, new Object()));
         assertEquals(401, response.getStatus());
         assertNotEquals(200, service.login(user.getUsername(), "changed-pass").getCode());
-        when(mapper.findByLoginName(user.getUsername())).thenReturn(user);
+        when(mapper.findLoginCandidate(user.getUsername(), false)).thenReturn(user);
         user.setRoleId(4);
         user.setPassword("plain-text-fixture");
         assertNotEquals(200, service.login(user.getUsername(), "plain-text-fixture").getCode());
