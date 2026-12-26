@@ -93,7 +93,7 @@ public class RecipeOrderController {
         if (requestBody == null || requestBody.id() == null || requestBody.id() <= 0) {
             return CommonResult.validateFailed("预订编号无效");
         }
-        if (requestBody.status() == null || requestBody.status() < 0 || requestBody.status() > 2) {
+        if (requestBody.status() == null || requestBody.status() < 1 || requestBody.status() > 2) {
             return CommonResult.validateFailed("预订状态无效");
         }
         if (!isRecipeManager(request) && requestBody.status() != 2) {

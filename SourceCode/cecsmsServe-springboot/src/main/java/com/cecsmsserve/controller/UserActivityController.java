@@ -24,8 +24,8 @@ import java.util.Set;
 @RequestMapping("/userActivity")
 public class UserActivityController {
 
-    private static final Set<String> ALLOWED_FILTER_STATES = Set.of(
-            "报名成功", "报名审核中", "已取消报名", "未开始", "进行中", "已结束");
+    private static final Set<String> REGISTRATION_STATES = Set.of("报名成功", "报名审核中", "已取消报名");
+    private static final Set<String> ACTIVITY_STATES = Set.of("未开始", "报名截止", "进行中", "已结束", "已取消");
 
     private final IUserActivityService service;
     private final IActivityService activityService;
@@ -65,7 +65,7 @@ public class UserActivityController {
         if (!mayReadUser(request, uId)) {
             return CommonResult.forbidden();
         }
-        if (!ALLOWED_FILTER_STATES.contains(state)) {
+        if (state == null || !REGISTRATION_STATES.contains(state)) {
             return CommonResult.validateFailed("报名状态无效");
         }
         return service.selectByUIdBymyState(uId, state);
@@ -79,7 +79,7 @@ public class UserActivityController {
         if (!mayReadUser(request, uId)) {
             return CommonResult.forbidden();
         }
-        if (!ALLOWED_FILTER_STATES.contains(state)) {
+        if (state == null || !ACTIVITY_STATES.contains(state)) {
             return CommonResult.validateFailed("活动状态无效");
         }
         return service.selectByUIdByState(uId, state);
