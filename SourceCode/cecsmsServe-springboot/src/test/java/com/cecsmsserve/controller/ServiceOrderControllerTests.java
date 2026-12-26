@@ -1,5 +1,6 @@
 package com.cecsmsserve.controller;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.ServiceOrder;
 import com.cecsmsserve.entity.ServiceType;
 import com.cecsmsserve.service.IServiceOrderService;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 
-import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -49,7 +49,7 @@ class ServiceOrderControllerTests {
         input.setuId(999);
         input.setTypeBId(1);
         input.setTypeSId(6);
-        input.setReserveDate(LocalDate.now().plusDays(1));
+        input.setReserveDate(BusinessTime.today().plusDays(1));
         input.setServiceAddress("  家里  ");
         input.setOrderDetail("  需要协助  ");
 
@@ -62,7 +62,7 @@ class ServiceOrderControllerTests {
         assertEquals(17, saved.getuId());
         assertEquals("家里", saved.getServiceAddress());
         assertEquals("需要协助", saved.getOrderDetail());
-        assertEquals(LocalDate.now(), saved.getOrderDate());
+        assertEquals(BusinessTime.today(), saved.getOrderDate());
         assertNotNull(saved.getOrderTime());
         assertNull(saved.getmId());
     }

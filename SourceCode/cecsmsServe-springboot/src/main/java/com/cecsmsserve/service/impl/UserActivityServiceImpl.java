@@ -1,5 +1,6 @@
 package com.cecsmsserve.service.impl;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.entity.UserActivity;
 import com.cecsmsserve.entity.vo.MyActivity;
@@ -115,8 +116,9 @@ public class UserActivityServiceImpl extends ServiceImpl<UserActivityMapper, Use
             return CommonResult.validateFailed("用户和活动编号不能为空");
         }
         userActivity.setId(null);
-        userActivity.setEnterDate(java.time.LocalDate.now());
-        userActivity.setEnterTime(java.time.LocalTime.now().withNano(0));
+        var timestamp = BusinessTime.now();
+        userActivity.setEnterDate(timestamp.toLocalDate());
+        userActivity.setEnterTime(timestamp.toLocalTime());
         int activityId = userActivity.getaId();
         Activity activity = activityMapper.selectById(activityId);
         if (activity == null || mapper.selectByuIdByaId(userActivity.getuId(), activityId) != null) {

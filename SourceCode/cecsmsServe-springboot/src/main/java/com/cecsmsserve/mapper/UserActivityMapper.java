@@ -48,6 +48,11 @@ public interface UserActivityMapper extends BaseMapper<UserActivity> {
               AND uId = #{userId}
               AND aId = #{activityId}
               AND state = '报名成功'
+              AND EXISTS (
+                  SELECT 1 FROM activity a
+                  WHERE a.id = #{activityId} AND a.state = 1
+                    AND TIMESTAMP(a.activityDate, a.startTime) > CURRENT_TIMESTAMP
+              )
             """)
     int cancelConfirmed(
             @Param("id") Integer id,

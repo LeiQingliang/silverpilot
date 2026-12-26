@@ -1,5 +1,6 @@
 package com.cecsmsserve.controller;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.entity.UserActivity;
 import com.cecsmsserve.service.IActivityService;
@@ -10,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 
-import java.time.LocalDate;
 import java.time.LocalTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -140,10 +140,16 @@ class UserActivityControllerTests {
         var activity = new Activity();
         when(activities.getById(5)).thenReturn(activity);
         assertEquals(400, controller.update(input, resident).getCode());
-        activity.setActivityDate(LocalDate.now().minusDays(1));
-        assertEquals(400, controller.update(input, resident).getCode());
-        activity.setActivityDate(LocalDate.now().plusDays(1));
+        activity.setState(1);
         activity.setStartTime(LocalTime.NOON);
+        activity.setActivityDate(BusinessTime.today().minusDays(1));
+        assertEquals(400, controller.update(input, resident).getCode());
+        activity.setActivityDate(BusinessTime.today().plusDays(1));
+        for (int state : new int[]{0, 2, 3}) {
+            activity.setState(state);
+            assertEquals(400, controller.update(input, resident).getCode());
+        }
+        activity.setState(1);
         when(registrations.cancel(any(UserActivity.class))).thenReturn(CommonResult.success(1));
         assertEquals(200, controller.update(input, resident).getCode());
         var cancelled = ArgumentCaptor.forClass(UserActivity.class);

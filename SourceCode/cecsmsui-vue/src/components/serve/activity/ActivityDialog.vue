@@ -32,7 +32,7 @@
         </el-col>
       </el-row>
 
-      <!-- 第二行：活动日期 + 开始时间 + 结束时间 -->
+      <p class="activity-time-zone">活动日期和时间均按北京时间填写。</p>
       <el-row :gutter="20">
         <el-col :span="8">
           <el-form-item label="活动日期" @input.capture="captureDateInput">
@@ -40,6 +40,7 @@
               v-model="formdata.activityDate"
               type="date"
               placeholder="选择活动日期"
+              :default-value="pickerToday"
               :disabled-date="hiredateDisabledDate"
               :shortcuts="hiredateShortcuts"
               popper-class="activity-date-popper"
@@ -154,6 +155,7 @@ const { dialogFormTitle, dialogFormVisible, directorsData, typesData, formdata, 
 const activityTypeId = ref(null)
 const directorId = ref(null)
 const dateInput = ref(null)
+const pickerToday = ref(activityDateShortcut(0))
 
 const captureDateInput = (event) => {
   dateInput.value = event.target.value
@@ -183,6 +185,7 @@ watch(
   (visible) => {
     clearDateInput()
     if (visible) {
+      pickerToday.value = activityDateShortcut(0)
       activityTypeId.value = formdata.value.activityTypeId ?? formdata.value.activityType?.id ?? null
       directorId.value = formdata.value.dId ?? formdata.value.director?.id ?? null
     }
@@ -278,6 +281,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.activity-time-zone {
+  color: var(--el-text-color-regular);
+  margin: 0 0 12px;
+}
 .save-error {
   margin-bottom: 16px;
 }

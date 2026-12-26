@@ -1,5 +1,6 @@
 package com.cecsmsserve.service.impl;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cecsmsserve.entity.ServiceOrder;
@@ -105,8 +106,9 @@ public class ServiceOrderServiceImpl extends ServiceImpl<ServiceOrderMapper, Ser
         }
         serviceOrder.setId(null);
         serviceOrder.setOrderState(0);
-        serviceOrder.setOrderDate(java.time.LocalDate.now());
-        serviceOrder.setOrderTime(java.time.LocalTime.now().withNano(0));
+        var timestamp = BusinessTime.now();
+        serviceOrder.setOrderDate(timestamp.toLocalDate());
+        serviceOrder.setOrderTime(timestamp.toLocalTime());
         serviceOrder.setmId(null);
         serviceOrder.setdId(null);
         serviceOrder.setAcceptDate(null);

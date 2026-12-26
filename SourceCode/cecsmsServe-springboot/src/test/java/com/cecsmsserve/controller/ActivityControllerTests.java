@@ -1,5 +1,6 @@
 package com.cecsmsserve.controller;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.entity.ActivityType;
 import com.cecsmsserve.entity.User;
@@ -14,10 +15,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 
-import java.time.LocalDate;
 import java.time.LocalTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -114,6 +115,44 @@ class ActivityControllerTests {
         assertEquals("社区活动室", captor.getValue().getActivityAddress());
     }
 
+    @Test
+    void rejectsNewActivitiesBeforeTodayButPermitsHistoricalCorrections() {
+        stubReferences();
+        Activity activity = validActivity();
+        activity.setActivityDate(BusinessTime.today().minusDays(1));
+        assertEquals(400, controller.insert(activity, request).getCode());
+        verify(activityService, never()).insert(any(Activity.class));
+
+        activity.setId(7);
+        Activity saved = new Activity();
+        saved.setState(3);
+        when(activityService.getById(7)).thenReturn(saved);
+        when(activityService.update(activity)).thenReturn(CommonResult.success(1));
+        assertEquals(200, controller.update(activity, request).getCode());
+        assertEquals(3, activity.getState());
+    }
+
+    @Test
+    void updatingACancelledActivityDoesNotReopenItOrReplaceTheRegistrationCount() {
+        stubReferences();
+        Activity saved = new Activity();
+        saved.setState(0);
+        saved.setSignNum(5);
+        when(activityService.getById(9)).thenReturn(saved);
+        Activity edit = validActivity();
+        edit.setId(9);
+        edit.setSignNum(0);
+        edit.setLimitNum(4);
+        assertEquals(400, controller.update(edit, request).getCode());
+        verify(activityService, never()).update(any(Activity.class));
+
+        edit.setLimitNum(5);
+        when(activityService.update(edit)).thenReturn(CommonResult.success(1));
+        assertEquals(200, controller.update(edit, request).getCode());
+        assertEquals(0, edit.getState());
+        assertNull(edit.getSignNum());
+    }
+
     private void stubReferences() {
         ActivityType type = new ActivityType();
         type.setId(1);
@@ -129,7 +168,7 @@ class ActivityControllerTests {
         Activity activity = new Activity();
         activity.setActivityName("健康测试");
         activity.setActivityTypeId(1);
-        activity.setActivityDate(LocalDate.now().plusDays(7));
+        activity.setActivityDate(BusinessTime.today().plusDays(7));
         activity.setStartTime(LocalTime.of(9, 0));
         activity.setEndTime(LocalTime.of(10, 0));
         activity.setActivityAddress("社区活动室");

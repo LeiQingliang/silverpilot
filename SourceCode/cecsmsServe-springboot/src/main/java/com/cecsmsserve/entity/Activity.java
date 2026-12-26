@@ -1,5 +1,6 @@
 package com.cecsmsserve.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -86,6 +87,7 @@ public class Activity implements Serializable {
 
     private Integer limitNum;
 
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer signNum;
 
     @TableField(exist = false)

@@ -1,5 +1,6 @@
 package com.cecsmsserve.controller;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cecsmsserve.entity.Activity;
 import com.cecsmsserve.entity.ActivityType;
@@ -109,9 +110,13 @@ public class ActivityController {
         if (error != null) {
             return CommonResult.validateFailed(error);
         }
+        LocalDateTime now = BusinessTime.now();
+        if (activity.getActivityDate().isBefore(now.toLocalDate())) {
+            return CommonResult.validateFailed("新增活动日期不能早于今天（北京时间）");
+        }
         activity.setId(null);
         activity.setSignNum(0);
-        activity.setState(deriveState(activity));
+        activity.setState(deriveState(activity, now));
         return service.insert(activity);
     }
 
@@ -131,8 +136,12 @@ public class ActivityController {
         if (error != null) {
             return CommonResult.validateFailed(error);
         }
-        activity.setSignNum(existing.getSignNum());
-        activity.setState(deriveState(activity));
+        if (existing.getSignNum() != null && activity.getLimitNum() < existing.getSignNum()) {
+            return CommonResult.validateFailed("活动名额不能少于已报名人数");
+        }
+        // Counts are maintained by registration and cancellation, never by the editor.
+        activity.setSignNum(null);
+        activity.setState(Integer.valueOf(0).equals(existing.getState()) ? 0 : deriveState(activity, BusinessTime.now()));
         return service.update(activity);
     }
 
@@ -210,8 +219,7 @@ public class ActivityController {
         return null;
     }
 
-    private int deriveState(Activity activity) {
-        LocalDateTime now = LocalDateTime.now();
+    private int deriveState(Activity activity, LocalDateTime now) {
         LocalDateTime start = LocalDateTime.of(activity.getActivityDate(), activity.getStartTime());
         LocalDateTime end = LocalDateTime.of(activity.getActivityDate(), activity.getEndTime());
         if (!end.isAfter(now)) {

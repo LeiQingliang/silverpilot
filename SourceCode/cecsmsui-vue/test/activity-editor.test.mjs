@@ -32,12 +32,25 @@ function createEditor(transport = {}) {
 }
 
 test('today is selectable for new activities and historical dates can be corrected when editing', () => {
-  const now = new Date(2026, 8, 7, 15, 30)
+  const now = new Date('2026-09-07T15:30:00+08:00')
   assert.equal(isActivityDateDisabled(new Date(2026, 8, 7), false, now), false)
   assert.equal(getActivityDateError('2026-09-07', false, now), '')
   assert.notEqual(getActivityDateError('2026-09-06', false, now), '')
   assert.equal(getActivityDateError('2026-09-06', true, now), '')
   assert.equal(isActivityDateDisabled(new Date(2024, 0, 1), true, now), false)
+})
+
+test('at Beijing midnight the calendar and typed date move together regardless of browser zone', () => {
+  const before = new Date('2026-12-31T15:59:59.999Z')
+  const midnight = new Date('2026-12-31T16:00:00Z')
+  const date = new Date(2026, 11, 31)
+  assert.equal(isActivityDateDisabled(date, false, before), false)
+  assert.equal(isActivityDateDisabled(date, false, midnight), true)
+  assert.ok(getActivityDateError('2026-12-31', false, midnight))
+  assert.equal(getActivityDateError('2026-12-31', true, midnight), '')
+  assert.equal(getActivityDateError('2027-01-01', false, midnight), '')
+  assert.deepEqual(activityDateShortcut(1, midnight), new Date(2027, 0, 2))
+  assert.deepEqual(activityDateShortcut(1, new Date('2028-02-28T05:00:00Z')), new Date(2028, 1, 29))
 })
 
 test('typed invalid dates cannot silently fall back to the old model date', () => {
@@ -49,7 +62,7 @@ test('typed invalid dates cannot silently fall back to the old model date', () =
 })
 
 test('date shortcuts return actual calendar dates across a year boundary', () => {
-  const next = activityDateShortcut(2, new Date(2026, 11, 31, 23, 50))
+  const next = activityDateShortcut(2, new Date('2026-12-31T23:50:00+08:00'))
   assert.ok(next instanceof Date)
   assert.equal(next.getFullYear(), 2027)
   assert.equal(next.getMonth(), 0)

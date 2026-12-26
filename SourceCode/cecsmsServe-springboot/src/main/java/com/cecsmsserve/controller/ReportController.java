@@ -1,5 +1,6 @@
 package com.cecsmsserve.controller;
 
+import com.cecsmsserve.util.BusinessTime;
 import com.cecsmsserve.entity.Report;
 import com.cecsmsserve.service.DeepSeekClient;
 import com.cecsmsserve.service.AiResourceGuard;
@@ -24,7 +25,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/report")
@@ -81,7 +81,7 @@ public class ReportController {
         report.setId(null);
         report.setdId(currentUserId);
         if (report.getTime() == null) {
-            report.setTime(LocalDateTime.now().withNano(0));
+            report.setTime(BusinessTime.now());
         }
         return reportService.insert(report);
     }
@@ -221,7 +221,7 @@ public class ReportController {
         if (report.getuId() == null || report.getuId() <= 0) {
             return "请选择报告所属用户";
         }
-        if (report.getTime() != null && report.getTime().isAfter(LocalDateTime.now().plusMinutes(5))) {
+        if (report.getTime() != null && report.getTime().isAfter(BusinessTime.now().plusMinutes(5))) {
             return "体检时间不能晚于当前时间";
         }
         if (report.getHeight() != null

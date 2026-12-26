@@ -3,13 +3,14 @@
     <article v-for="(item, index) in items" :key="item.id || index">
       <header><div><small>ACTIVITY</small><h3>{{ item.activityName || '社区活动' }}</h3></div><el-tag effect="plain">{{ item.myState || item.aState || '状态待确认' }}</el-tag></header>
       <dl>
+        <div v-if="item.aState"><dt>活动状态</dt><dd>{{ item.aState }}</dd></div>
         <div><dt>活动类型</dt><dd>{{ item.type || '未分类' }}</dd></div>
-        <div><dt>活动时间</dt><dd>{{ item.activityDate || '待确认' }} {{ item.startTime || '' }}</dd></div>
+        <div><dt>北京时间</dt><dd>{{ item.activityDate || '待确认' }} {{ item.startTime || '' }}</dd></div>
         <div><dt>活动地点</dt><dd>{{ item.activityAddress || '待确认' }}</dd></div>
         <div><dt>负责人</dt><dd>{{ item.name || '待确认' }} {{ item.telephone || '' }}</dd></div>
         <div><dt>活动积分</dt><dd>{{ item.activityPoint ?? 0 }}</dd></div>
       </dl>
-      <footer v-if="cancellable && item.myState === '报名成功' && item.aState !== '已结束'">
+      <footer v-if="cancellable && canCancelRegistration(item, now)">
         <el-popconfirm title="确定要取消报名吗？" confirm-button-text="确定" cancel-button-text="返回" @confirm="$emit('cancel', item)">
           <template #reference><el-button type="danger" plain>取消报名</el-button></template>
         </el-popconfirm>
@@ -20,7 +21,8 @@
 </template>
 
 <script setup>
-defineProps({ items: { type: Array, default: () => [] }, cancellable: { type: Boolean, default: false } })
+import { canCancelRegistration } from '../../../utils/activity-date.js'
+defineProps({ now: Number, items: { type: Array, default: () => [] }, cancellable: { type: Boolean, default: false } })
 defineEmits(['cancel'])
 </script>
 

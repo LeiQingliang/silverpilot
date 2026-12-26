@@ -9,7 +9,7 @@ export const useMyactivityStore = defineStore("myactivity", {
             allData: [],
             canceledData: [],
             futureData: [],
-            updateForm: {},
+            cancelling: {},
             UserList: [],
             dialogVisible: false,
             aId: -1,
@@ -43,16 +43,25 @@ export const useMyactivityStore = defineStore("myactivity", {
             }
         },
         async update(row) {
-            this.updateForm.id = row.id
-            this.updateForm.state = '已取消报名'
-            const path = '/userActivity/update'
-            const { data: res } = await $axios.post(path, this.updateForm)
-            if (res.code === 200) {
-                this.init()
-                this.getFutureData()
-                this.getCanceledData()
-            } else {
-                ElMessage.error(res.msg || '取消报名失败，请稍后重试')
+            if (!row?.id || this.cancelling[row.id]) return
+            this.cancelling[row.id] = true
+            try {
+                const { data: res } = await $axios.post('/userActivity/update', { id: row.id, state: '已取消报名' })
+                if (res.code !== 200) {
+                    ElMessage.error(res.msg || '取消报名失败，请稍后重试')
+                    return
+                }
+                ElMessage.success('已取消报名')
+                row.myState = '已取消报名'
+                const refreshed = await Promise.allSettled([this.init(), this.getFutureData(), this.getCanceledData()])
+                if (refreshed.some(result => result.status === 'rejected')) {
+                    ElMessage.warning('报名已取消，部分列表刷新失败，请刷新页面查看')
+                }
+            } catch {
+                // The HTTP client displays connection failures. Refresh before retrying.
+                await Promise.allSettled([this.init(), this.getFutureData(), this.getCanceledData()])
+            } finally {
+                delete this.cancelling[row.id]
             }
         },
         pre4UserList(row) {

@@ -17,7 +17,7 @@
       <template #header>
         <div class="card-header">
           <span class="header-title">活动信息卡</span>
-          <el-tag effect="plain" round>{{ isAfterNow ? '开放报名' : '活动已结束' }}</el-tag>
+          <el-tag effect="plain" round>{{ availability }}</el-tag>
         </div>
       </template>
 
@@ -35,20 +35,19 @@
             <el-descriptions :title="activityName" :column="1" class="custom-descriptions">
               <template #extra>
                 <el-button
-                  type="primary"
-                  v-if="isAfterNow"
+                  :type="canJoin ? 'primary' : 'info'"
+                  :disabled="!canJoin || signingUp"
+                  :loading="signingUp"
                   @click="toSignup"
-                  :disabled="disabled"
                   class="action-btn"
                 >
-                  {{ form.state }}
+                  {{ registrationState || (canJoin ? '报名' : availability) }}
                 </el-button>
-                <el-button v-else type="info" disabled class="action-btn">活动已结束</el-button>
               </template>
 
               <el-descriptions-item label="活动时间">
                 <span>{{ descriptionData.activityDate || '待公布' }}</span>
-                <span class="time-range">{{ descriptionData.startTime || '--:--' }} – {{ descriptionData.endTime || '--:--' }}</span>
+                <span class="time-range">{{ descriptionData.startTime || '--:--' }} – {{ descriptionData.endTime || '--:--' }}（北京时间）</span>
               </el-descriptions-item>
               <el-descriptions-item label="活动地点">
                 {{ descriptionData.activityAddress || '待公布' }}
@@ -65,7 +64,8 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
+import { activityAvailability } from '../../../utils/activity-date.js'
 import { useRouter, useRoute } from 'vue-router'
 import $axios from '../../../utils/axios'
 import { ElNotification } from 'element-plus'
@@ -75,99 +75,90 @@ const router = useRouter()
 const route = useRoute()
 const descriptionData = ref({})
 const director = ref({})
-const activityDate = ref('')
-const activityTime = ref('')
-const activityName = ref('')
+const activityName = computed(() => descriptionData.value.activityName)
 const activityId = computed(() => Number(route.query.Id))
 const validActivityId = computed(() => Number.isInteger(activityId.value) && activityId.value > 0)
-const image = ref()
-const storedUser = JSON.parse(sessionStorage.getItem('user') || '{}')
-const uId = storedUser.id
-const form = ref({ state: '报名' })
-const disabled = ref(false)
+const image = computed(() => descriptionData.value.image)
+const storedUser = JSON.parse(sessionStorage.getItem('user') || localStorage.getItem('user') || '{}')
+const uId = storedUser?.id
+const registrationState = ref('')
+const signingUp = ref(false)
 const loading = ref(false)
 const loadError = ref('')
 const backToActivities = () => router.push('/front/activity/FrontActivityView')
-
-const pre4Init = async () => {
-  const path = '/userActivity/selectByuIdByaId/' + uId + '/' + activityId.value
-  const { data: res } = await $axios.get(path)
-  if (res.code === 200) {
-    form.value = res.result
-    disabled.value = true
-  } else if (res.code === 100 && isAfterNow.value) {
-    disabled.value = false
-    form.value.state = "报名"
-  }
-}
+const currentTime = ref(Date.now())
+const timer = setInterval(() => { currentTime.value = Date.now() }, 1000)
+const availability = computed(() => loading.value ? '查询中' : activityAvailability(descriptionData.value, currentTime.value))
+const canJoin = computed(() => !registrationState.value && !!uId && availability.value === '开放报名')
+let revision = 0
+onUnmounted(() => {
+  clearInterval(timer)
+  revision++
+})
 
 const init = async () => {
-  if (!validActivityId.value) return
-  loading.value = true
+  const check = ++revision
+  const id = activityId.value
+  registrationState.value = ''
   loadError.value = ''
+  descriptionData.value = {}
+  director.value = {}
+  loading.value = validActivityId.value
+  if (!validActivityId.value) return
   try {
-    const path = '/activity/selectById/' + activityId.value
-    const { data: res } = await $axios.get(path)
-    if (res.code === 200) {
-      descriptionData.value = res.result || {}
-      director.value = descriptionData.value.director || {}
-      activityDate.value = descriptionData.value.activityDate
-      activityTime.value = descriptionData.value.startTime
-      activityName.value = descriptionData.value.activityName
-      image.value = descriptionData.value.image
-      if (uId) await pre4Init()
-    } else {
-      loadError.value = res.msg || '暂时无法获取活动详情。'
+    const { data: activity } = await $axios.get('/activity/selectById/' + id)
+    if (check !== revision) return
+    if (activity.code !== 200 || !activity.result) {
+      loadError.value = activity.msg || '暂时无法获取活动详情。'
+      return
+    }
+    descriptionData.value = activity.result
+    director.value = activity.result.director || {}
+    if (!uId) {
+      registrationState.value = '请先登录'
+      return
+    }
+    const { data: registration } = await $axios.get('/userActivity/selectByuIdByaId/' + uId + '/' + id)
+    if (check !== revision) return
+    if (registration.code === 200 && registration.result) {
+      registrationState.value = registration.result.state || '已报名'
+    } else if (registration.code !== 100) {
+      loadError.value = '暂时无法确认报名记录，请稍后重试。'
     }
   } catch (error) {
-    if (error.response?.status !== 401) {
+    if (check === revision && error.response?.status !== 401) {
       loadError.value = '活动详情暂时不可用，请稍后重试。'
     }
   } finally {
-    loading.value = false
+    if (check === revision) {
+      currentTime.value = Date.now()
+      loading.value = false
+    }
   }
 }
-init()
-
-const compare = computed(() => {
-  if (!activityDate.value || !activityTime.value) return new Date(0)
-  const date = `${activityDate.value}T${activityTime.value}`
-  return new Date(date)
-})
-const now = computed(() => new Date())
-const isAfterNow = computed(() => compare.value > now.value)
-
-const pre4Sign = () => {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  const hour = String(now.getHours()).padStart(2, '0')
-  const minute = String(now.getMinutes()).padStart(2, '0')
-  const second = String(now.getSeconds()).padStart(2, '0')
-  form.value.enterDate = `${year}-${month}-${day}`
-  form.value.enterTime = `${hour}:${minute}:${second}`
-  form.value.uId = uId
-  form.value.aId = activityId.value
-}
+watch(activityId, init, { immediate: true })
 
 const toSignup = async () => {
-  pre4Sign()
-  const path = '/userActivity/insert'
-  const { data: res } = await $axios.put(path, form.value)
-  if (res.code === 200) {
-    init()
-    ElNotification({
-      title: '成功',
-      message: '报名成功！',
-      type: 'success',
-    })
-  } else {
-    ElNotification({
-      title: '失败',
-      message: res.msg || '报名失败，请稍后重试！',
-      type: 'error',
-    })
+  currentTime.value = Date.now()
+  if (!canJoin.value || signingUp.value) return
+  const check = revision
+  signingUp.value = true
+  try {
+    // The server assigns the member, registration state and Beijing timestamp.
+    const { data: res } = await $axios.put('/userActivity/insert', { aId: activityId.value })
+    if (check !== revision) return
+    if (res.code === 200) {
+      registrationState.value = '报名成功'
+      ElNotification({ title: '成功', message: '报名成功！', type: 'success' })
+    } else {
+      ElNotification({ title: '失败', message: res.msg || '报名失败，请稍后重试！', type: 'error' })
+    }
+    await init()
+  } catch {
+    // On an interrupted response, recheck the stored result before allowing a retry.
+    if (check === revision) await init()
+  } finally {
+    signingUp.value = false
   }
 }
 </script>
@@ -338,7 +329,13 @@ const toSignup = async () => {
   .image-wrapper {
     margin-bottom: 20px;
   }
+  .custom-descriptions :deep(.el-descriptions__header) {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
   .custom-descriptions :deep(.el-descriptions__title) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
     font-size: 20px;
   }
   .action-btn {
